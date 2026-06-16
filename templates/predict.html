@@ -313,7 +313,18 @@ function renderResults(data, hist, fc) {
           pointBackgroundColor:'#f57c00', borderDash:[6,4], fill:false, tension:0 }
       ]
     },
-    options: chartOpts('Yield')
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'top' },
+        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmtNum(c.parsed.y)} kg/ha` } }
+      },
+      scales: {
+        x: { grid: { color: '#f0f0f0' } },
+        y: { grid: { color: '#f0f0f0' }, beginAtZero: false,
+             ticks: { callback: v => fmtNum(v) } }
+      }
+    }
   });
 
   // Multi-year forecast chart
