@@ -1,0 +1,427 @@
+{% extends "base.html" %}
+{% block title %}Predict Harvest — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<section class="page-header">
+  <div class="container">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/">Home</a></li>
+        <li class="breadcrumb-item active">Predict</li>
+      </ol>
+    </nav>
+    <h1 class="page-title"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Harvest Prediction</h1>
+    <p class="page-subtitle">
+      Select a crop, district, season, and target year to generate a machine-learning forecast.
+    </p>
+  </div>
+</section>
+
+<section class="py-5 section-light">
+  <div class="container">
+    <div class="row g-4">
+
+      <!-- ── Input Panel ────────────────────────────────── -->
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-primary text-white">
+            <h6 class="mb-0 fw-semibold"><i class="bi bi-sliders me-2"></i>Prediction Parameters</h6>
+          </div>
+          <div class="card-body">
+
+            <!-- Crop -->
+            <div class="mb-4">
+              <label class="form-label fw-medium">Crop</label>
+              <div class="row g-2" id="crop-selector">
+                {% for key, cfg in crops.items() %}
+                <div class="col-6">
+                  <input type="radio" class="btn-check" name="crop-radio" id="crop-{{ key }}"
+                         value="{{ key }}" {% if loop.first %}checked{% endif %} />
+                  <label class="btn btn-outline-primary w-100 crop-radio-label" for="crop-{{ key }}">
+                    <span class="d-block fs-4">{{ cfg.emoji }}</span>
+                    <span class="small">{{ cfg.label }}</span>
+                  </label>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <!-- District -->
+            <div class="mb-3">
+              <label class="form-label fw-medium" for="district-select">District</label>
+              <select class="form-select" id="district-select">
+                <option value="">Loading districts…</option>
+              </select>
+            </div>
+
+            <!-- Season -->
+            <div class="mb-3">
+              <label class="form-label fw-medium" for="season-select">Season</label>
+              <select class="form-select" id="season-select">
+                <option value="">Loading seasons…</option>
+              </select>
+            </div>
+
+            <!-- Year -->
+            <div class="mb-4">
+              <label class="form-label fw-medium">
+                Target Year: <span class="text-primary fw-bold" id="year-display">2030</span>
+              </label>
+              <input type="range" class="form-range" id="year-slider"
+                     min="2025" max="2050" value="2030" step="1" />
+              <div class="d-flex justify-content-between small text-muted">
+                <span>2025</span><span>2050</span>
+              </div>
+            </div>
+
+            <button class="btn btn-primary w-100 py-2 fw-semibold" id="predict-btn">
+              <i class="bi bi-lightning-fill me-2"></i>Generate Forecast
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Results Panel ──────────────────────────────── -->
+      <div class="col-lg-8">
+
+        <!-- Placeholder -->
+        <div id="predict-placeholder" class="card border-0 shadow-sm text-center py-5">
+          <div class="card-body">
+            <div class="mb-3" style="font-size:4rem; opacity:0.25">🔮</div>
+            <h5 class="text-muted fw-normal">Your forecast will appear here</h5>
+            <p class="text-muted small">Fill in the parameters on the left and click <strong>Generate Forecast</strong>.</p>
+          </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="predict-loading" class="card border-0 shadow-sm text-center py-5 d-none">
+          <div class="card-body">
+            <div class="spinner-border text-primary mb-3" style="width:3rem;height:3rem"></div>
+            <h5 class="text-muted">Running ML model…</h5>
+          </div>
+        </div>
+
+        <!-- Results -->
+        <div id="predict-results" class="d-none">
+          <!-- Result header -->
+          <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                  <h5 class="mb-1" id="res-title">Forecast Result</h5>
+                  <p class="text-muted small mb-0" id="res-subtitle"></p>
+                </div>
+                <span class="badge bg-success-light text-success px-3 py-2">
+                  <i class="bi bi-check-circle me-1"></i>Model ran successfully
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI cards -->
+          <div class="row g-3 mb-3" id="kpi-row"></div>
+
+          <!-- Confidence intervals -->
+          <div class="card border-0 shadow-sm mb-4 border-start border-warning border-3" id="ci-card">
+            <div class="card-body py-3">
+              <h6 class="fw-semibold mb-2"><i class="bi bi-distribute-vertical me-1 text-warning"></i>Confidence Interval (±10%)</h6>
+              <div class="row g-2" id="ci-row"></div>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="d-flex gap-2 flex-wrap mb-4">
+            {% if user %}
+            <button class="btn btn-outline-success btn-sm" id="save-pred-btn">
+              <i class="bi bi-bookmark-plus me-1"></i>Save to History
+            </button>
+            {% endif %}
+            <button class="btn btn-outline-primary btn-sm" id="pdf-btn">
+              <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" id="csv-btn">
+              <i class="bi bi-download me-1"></i>Download Data CSV
+            </button>
+            <span id="save-msg" class="align-self-center small text-success fw-semibold" style="display:none">
+              <i class="bi bi-check-circle me-1"></i>Saved!
+            </span>
+          </div>
+
+          <!-- Forecast vs Historical chart -->
+          <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom">
+              <h6 class="mb-0 fw-semibold">Historical vs Forecasted Yield</h6>
+            </div>
+            <div class="card-body">
+              <canvas id="predictChart" height="90"></canvas>
+            </div>
+          </div>
+
+          <!-- Multi-year forecast -->
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="mb-0 fw-semibold">Multi-Year Outlook (2025–2040)</h6>
+              <span class="badge bg-light text-muted small">Forecast</span>
+            </div>
+            <div class="card-body">
+              <canvas id="forecastChart" height="90"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error -->
+        <div id="predict-error" class="alert alert-danger d-none">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>
+          <span id="error-msg"></span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentCrop = document.querySelector('input[name="crop-radio"]:checked')?.value;
+let histData = [];
+let forecastData = [];
+let lastPredResult = null;
+let predictChart = null, forecastChart = null;
+
+// ── Load dropdowns when crop changes ──────────────────────────
+async function loadCropOptions(crop) {
+  const [dRes, sRes] = await Promise.all([
+    fetch(`/api/districts/${crop}`).then(r=>r.json()),
+    fetch(`/api/seasons/${crop}`).then(r=>r.json())
+  ]);
+  const distSel = document.getElementById('district-select');
+  const seaSel = document.getElementById('season-select');
+  distSel.innerHTML = dRes.districts.map(d => `<option value="${d}">${d}</option>`).join('');
+  seaSel.innerHTML = sRes.seasons.map(s => `<option value="${s}">${s}</option>`).join('');
+}
+
+document.querySelectorAll('input[name="crop-radio"]').forEach(r => {
+  r.addEventListener('change', () => { currentCrop = r.value; loadCropOptions(r.value); });
+});
+
+// ── Year slider ────────────────────────────────────────────────
+const slider = document.getElementById('year-slider');
+const yearDisplay = document.getElementById('year-display');
+slider.addEventListener('input', () => yearDisplay.textContent = slider.value);
+
+// ── Predict ────────────────────────────────────────────────────
+document.getElementById('predict-btn').addEventListener('click', async () => {
+  const crop = currentCrop;
+  const district = document.getElementById('district-select').value;
+  const season = document.getElementById('season-select').value;
+  const year = parseInt(slider.value);
+  if (!crop || !district || !season) return;
+
+  showState('loading');
+  try {
+    // Single prediction
+    const res = await fetch('/api/predict', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({crop, district, season, year})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Prediction failed');
+
+    // Historical data
+    const hist = await fetch(`/api/historical/${crop}?district=${encodeURIComponent(district)}&season=${encodeURIComponent(season)}`).then(r=>r.json());
+    histData = hist;
+
+    // Multi-year forecast
+    const fc = await fetch(`/api/forecast/${crop}?district=${encodeURIComponent(district)}&season=${encodeURIComponent(season)}&start=2025&end=2040`).then(r=>r.json());
+    forecastData = fc;
+
+    lastPredResult = data;
+    renderResults(data, hist, fc);
+    showState('results');
+  } catch(e) {
+    document.getElementById('error-msg').textContent = e.message;
+    showState('error');
+  }
+});
+
+function showState(state) {
+  ['placeholder','loading','results','error'].forEach(s => {
+    const el = document.getElementById(`predict-${s}`);
+    if (el) el.classList.add('d-none');
+  });
+  const target = document.getElementById(`predict-${state}`);
+  if (target) target.classList.remove('d-none');
+}
+
+function renderResults(data, hist, fc) {
+  document.getElementById('res-title').textContent =
+    `${data.crop_label} — ${data.district}, ${data.season} ${data.year}`;
+  document.getElementById('res-subtitle').textContent =
+    `AI forecast generated using Gradient Boosting / Random Forest model`;
+
+  const p = data.predictions;
+  const u = data.units;
+  const kpis = [
+    { label: 'Yield', val: p.yield_kg_ha, unit: u.yield, icon: 'bi-speedometer2', color: 'green' },
+    { label: 'Production', val: p.production_mt, unit: u.production, icon: 'bi-box-fill', color: 'blue' },
+    { label: 'Extent', val: p.harvested_extent_ha, unit: u.extent, icon: 'bi-map-fill', color: 'orange' },
+  ].filter(k => k.val !== undefined && k.val !== null);
+
+  document.getElementById('kpi-row').innerHTML = kpis.map(k => `
+    <div class="col-md-4">
+      <div class="kpi-card kpi-${k.color}">
+        <i class="bi ${k.icon} kpi-icon"></i>
+        <div class="kpi-val">${fmtNum(k.val)}</div>
+        <div class="kpi-label">${k.label} (${k.unit})</div>
+      </div>
+    </div>`).join('');
+
+  // Confidence intervals (±10%)
+  const ciItems = kpis.map(k => {
+    const lo = k.val * 0.9, hi = k.val * 1.1;
+    return `<div class="col-md-4">
+      <div class="small text-muted mb-1">${k.label}</div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="text-danger small">${fmtNum(lo)}</span>
+        <div class="progress flex-grow-1" style="height:6px">
+          <div class="progress-bar bg-warning" style="width:100%"></div>
+        </div>
+        <span class="text-success small">${fmtNum(hi)}</span>
+      </div>
+      <div class="text-center fw-bold small mt-1">${fmtNum(k.val)} ${k.unit}</div>
+    </div>`;
+  });
+  document.getElementById('ci-row').innerHTML = ciItems.join('');
+
+  // Historical + forecast point chart
+  const histYears = hist.map(d => d.year);
+  const histYield = hist.map(d => d.yield_kg_ha || 0);
+  const ctx1 = document.getElementById('predictChart').getContext('2d');
+  if (predictChart) predictChart.destroy();
+  predictChart = new Chart(ctx1, {
+    type: 'line',
+    data: {
+      labels: [...histYears, data.year],
+      datasets: [
+        { label: 'Historical', data: histYield, borderColor:'#2e7d32', backgroundColor:'rgba(46,125,50,0.07)', fill:true, tension:0.3, pointRadius:2, borderWidth:2 },
+        { label: `Forecast ${data.year}`, data: [...new Array(histYield.length).fill(null), p.yield_kg_ha],
+          borderColor:'#f57c00', backgroundColor:'rgba(245,124,0,0.12)', pointRadius:8,
+          pointBackgroundColor:'#f57c00', borderDash:[6,4], fill:false, tension:0 }
+      ]
+    },
+    options: chartOpts('Yield')
+  });
+
+  // Multi-year forecast chart
+  const ctx2 = document.getElementById('forecastChart').getContext('2d');
+  if (forecastChart) forecastChart.destroy();
+  forecastChart = new Chart(ctx2, {
+    type: 'line',
+    data: {
+      labels: fc.map(d=>d.year),
+      datasets: [
+        {
+          label:'Yield (kg/ha)',
+          data: fc.map(d=>d.yield_kg_ha||0),
+          borderColor:'#1565c0', backgroundColor:'rgba(21,101,192,0.08)',
+          fill:true, tension:0.3, borderWidth:2.5,
+          yAxisID:'yYield',
+        },
+        {
+          label:'Production (MT)',
+          data: fc.map(d=>d.production_mt||0),
+          borderColor:'#2e7d32', backgroundColor:'rgba(46,125,50,0.06)',
+          fill:true, tension:0.3, borderWidth:2.5,
+          yAxisID:'yProd',
+        },
+      ]
+    },
+    options:{
+      responsive:true,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ position:'top' },
+        tooltip:{ callbacks:{ label: c => ` ${c.dataset.label}: ${fmtNum(c.parsed.y)}` } }
+      },
+      scales:{
+        x:{ grid:{ color:'#f0f0f0' } },
+        yYield:{
+          type:'linear', position:'left',
+          grid:{ color:'#f0f0f0' },
+          beginAtZero:false,
+          title:{ display:true, text:'Yield (kg/ha)', color:'#1565c0', font:{size:11} },
+          ticks:{ color:'#1565c0', callback: v => fmtNum(v) }
+        },
+        yProd:{
+          type:'linear', position:'right',
+          grid:{ drawOnChartArea:false },
+          beginAtZero:false,
+          title:{ display:true, text:'Production (MT)', color:'#2e7d32', font:{size:11} },
+          ticks:{ color:'#2e7d32', callback: v => fmtNum(v) }
+        }
+      }
+    }
+  });
+}
+
+// ── Save prediction ────────────────────────────────────────────
+const saveBtn = document.getElementById('save-pred-btn');
+if (saveBtn) saveBtn.addEventListener('click', async () => {
+  if (!lastPredResult) return;
+  const p = lastPredResult.predictions;
+  await fetch('/api/save-prediction', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      crop: lastPredResult.crop,
+      district: lastPredResult.district,
+      season: lastPredResult.season,
+      year: lastPredResult.year,
+      yield_val: p.yield_kg_ha,
+      production: p.production_mt,
+      extent: p.harvested_extent_ha
+    })
+  });
+  const msg = document.getElementById('save-msg');
+  msg.style.display = 'inline';
+  setTimeout(()=>msg.style.display='none', 3000);
+});
+
+// ── PDF export ─────────────────────────────────────────────────
+document.getElementById('pdf-btn').addEventListener('click', async () => {
+  if (!lastPredResult) return;
+  const res = await fetch('/api/report', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(lastPredResult)
+  });
+  if (!res.ok) { alert('PDF generation failed — make sure reportlab is installed.'); return; }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `cropcast_${lastPredResult.crop}_${lastPredResult.district}_${lastPredResult.year}.pdf`;
+  a.click();
+});
+
+// ── CSV download ───────────────────────────────────────────────
+document.getElementById('csv-btn').addEventListener('click', () => {
+  if (!lastPredResult) return;
+  const crop = lastPredResult.crop;
+  const district = lastPredResult.district;
+  const season = lastPredResult.season;
+  window.location = `/api/download/${crop}?district=${encodeURIComponent(district)}&season=${encodeURIComponent(season)}`;
+});
+
+// ── Init ───────────────────────────────────────────────────────
+if (currentCrop) loadCropOptions(currentCrop);
+
+// Pre-select crop from URL param
+const urlCrop = new URLSearchParams(location.search).get('crop');
+if (urlCrop) {
+  const radio = document.getElementById(`crop-${urlCrop}`);
+  if (radio) { radio.checked = true; currentCrop = urlCrop; loadCropOptions(urlCrop); }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-4">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <span class="fs-1">⚙️</span>
+    <div>
+      <h1 class="h2 fw-bold mb-0">Admin Dashboard</h1>
+      <p class="text-muted mb-0">Platform overview — logged in as <strong>{{ user }}</strong></p>
+    </div>
+  </div>
+
+  <!-- Stats row -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm p-4 text-center">
+        <div class="fs-1 fw-bold text-success">{{ users|length }}</div>
+        <div class="text-muted">Registered Users</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm p-4 text-center">
+        <div class="fs-1 fw-bold text-primary">{{ pred_counts.total }}</div>
+        <div class="text-muted">Total Predictions</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm p-4 text-center">
+        <div class="fs-1 fw-bold text-warning">{{ crops|length }}</div>
+        <div class="text-muted">Crops Available</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm p-4 text-center">
+        <div class="fs-1 fw-bold text-danger">{{ users|selectattr('role','equalto','admin')|list|length }}</div>
+        <div class="text-muted">Admin Users</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Users table -->
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 pb-0">
+          <h5 class="fw-bold"><i class="bi bi-people me-2 text-success"></i>Registered Users</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>User</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Joined</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for u in users %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ u.username }}</div>
+                    <div class="text-muted small">{{ u.full_name }}</div>
+                  </td>
+                  <td class="small text-muted">{{ u.email }}</td>
+                  <td>
+                    <span class="badge {{ 'bg-danger' if u.role == 'admin' else 'bg-secondary' }}">
+                      {{ u.role or 'user' }}
+                    </span>
+                  </td>
+                  <td class="small text-muted">{{ u.created_at[:10] if u.created_at else '' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Predictions by crop -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-0 pb-0">
+          <h5 class="fw-bold"><i class="bi bi-pie-chart me-2 text-success"></i>Predictions by Crop</h5>
+        </div>
+        <div class="card-body">
+          <canvas id="pred-chart" height="200"></canvas>
+          <hr class="my-3">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Crop</th><th class="text-end">Count</th></tr></thead>
+            <tbody>
+              {% for row in pred_counts.by_crop %}
+              <tr>
+                <td class="text-capitalize">{{ row.crop }}</td>
+                <td class="text-end fw-semibold">{{ row.count }}</td>
+              </tr>
+              {% endfor %}
+              {% if not pred_counts.by_crop %}
+              <tr><td colspan="2" class="text-muted text-center">No predictions yet</td></tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const counts = {{ pred_counts.by_crop | tojson }};
+if (counts.length) {
+  const ctx = document.getElementById('pred-chart');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: counts.map(r => r.crop.charAt(0).toUpperCase() + r.crop.slice(1)),
+      datasets: [{
+        data: counts.map(r => r.count),
+        backgroundColor: ['#2e7d32','#4caf50','#a5d6a7','#e8f5e9'],
+        borderWidth: 2,
+        borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+}
+</script>
+{% endblock %}

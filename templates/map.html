@@ -1,0 +1,409 @@
+{% extends "base.html" %}
+{% block title %}District Map — CropCast Sri Lanka{% endblock %}
+
+{% block head_extra %}
+<style>
+.district-path {
+  stroke: #fff;
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition: opacity .15s, stroke-width .15s;
+}
+.district-path:hover { stroke-width: 2.5; opacity: .85; }
+.district-label {
+  font-family: 'Inter', sans-serif;
+  font-size: 6.5px;
+  fill: rgba(0,0,0,0.65);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+  user-select: none;
+}
+.map-tooltip {
+  position: absolute;
+  background: rgba(15,15,35,.92);
+  color: #fff;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0,0,0,.35);
+  display: none;
+  min-width: 180px;
+  z-index: 999;
+}
+.map-tooltip .tt-name { font-weight:700; color:#a5d6a7; margin-bottom:3px; font-size:14px; }
+.map-tooltip .tt-val  { color:#fff; }
+.map-tooltip .tt-rank { color:#888; font-size:11px; margin-top:2px; }
+#map-wrap { position: relative; }
+.legend-bar {
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(to right, #e8f5e9, #2e7d32);
+}
+[data-theme="dark"] .district-label { fill: rgba(255,255,255,0.7); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-4">
+  <div class="mb-4">
+    <h1 class="h2 fw-bold mb-1"><i class="bi bi-geo-alt-fill text-success me-2"></i>Sri Lanka District Yield Map</h1>
+    <p class="text-muted mb-0">Choropleth map — colour intensity shows relative crop yield across all 25 districts.</p>
+  </div>
+
+  <!-- Controls -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body py-3">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-sm-3 col-lg-2">
+          <label class="form-label fw-semibold small mb-1">Crop</label>
+          <select class="form-select form-select-sm" id="map-crop">
+            {% for c in crops %}<option value="{{ c }}">{{ c.title() }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-sm-3 col-lg-2">
+          <label class="form-label fw-semibold small mb-1">Year</label>
+          <input type="number" class="form-control form-control-sm" id="map-year"
+                 value="2022" min="1979" max="2040">
+        </div>
+        <div class="col-6 col-sm-3 col-lg-2">
+          <label class="form-label fw-semibold small mb-1">Metric</label>
+          <select class="form-select form-select-sm" id="map-metric">
+            <option value="yield_kg_ha">Yield (kg/ha)</option>
+            <option value="production_mt">Production (MT)</option>
+            <option value="harvested_extent_ha">Extent (ha)</option>
+          </select>
+        </div>
+        <div class="col-6 col-sm-3 col-lg-2">
+          <button class="btn btn-success btn-sm w-100" id="map-load-btn">
+            <i class="bi bi-map-fill me-1"></i>Load Map
+          </button>
+        </div>
+        <div class="col-sm-6 col-lg-4 d-flex align-items-end gap-2">
+          <span class="small text-muted">Low</span>
+          <div class="legend-bar flex-grow-1"></div>
+          <span class="small text-muted">High</span>
+          <span class="small text-muted ms-1" id="legend-range"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- SVG MAP -->
+    <div class="col-lg-5 col-xl-4">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-2" id="map-wrap">
+          <div id="map-loading" class="text-center py-4" style="display:none">
+            <div class="spinner-border text-success spinner-border-sm me-2"></div>
+            <span class="text-muted small">Loading data…</span>
+          </div>
+          <!-- tooltip -->
+          <div class="map-tooltip" id="map-tooltip">
+            <div class="tt-name" id="tt-name">—</div>
+            <div class="tt-val"  id="tt-val">—</div>
+            <div class="tt-rank" id="tt-rank"></div>
+          </div>
+
+          <svg id="sl-map" viewBox="0 0 370 560" xmlns="http://www.w3.org/2000/svg"
+               style="width:100%;height:auto;display:block">
+
+            <!-- ── 25 Districts ────────────────────────────── -->
+            <path class="district-path" id="d-Jaffna"        data-district="Jaffna"        d="M45,4 L152,4 L152,38 L127,51 L91,58 L58,51 L45,34 Z" />
+            <path class="district-path" id="d-Kilinochchi"   data-district="Kilinochchi"   d="M78,51 L127,51 L152,51 L181,72 L181,105 L127,105 L78,85 L78,68 Z" />
+            <path class="district-path" id="d-Mannar"        data-district="Mannar"        d="M20,85 L78,85 L78,105 L78,139 L53,153 L25,146 L20,115 Z" />
+            <path class="district-path" id="d-Mullaitivu"    data-district="Mullaitivu"    d="M152,51 L181,51 L181,72 L248,99 L248,139 L206,153 L181,139 L181,105 L181,72 Z" />
+            <path class="district-path" id="d-Vavuniya"      data-district="Vavuniya"      d="M78,105 L127,105 L181,105 L181,139 L152,166 L107,166 L78,146 L78,122 Z" />
+            <path class="district-path" id="d-Anuradhapura"  data-district="Anuradhapura"  d="M25,146 L78,146 L107,166 L152,166 L181,139 L206,153 L206,234 L181,274 L127,281 L78,274 L49,257 L25,213 Z" />
+            <path class="district-path" id="d-Trincomalee"   data-district="Trincomalee"   d="M206,153 L248,139 L248,99 L284,159 L284,213 L248,227 L206,227 L206,186 Z" />
+            <path class="district-path" id="d-Polonnaruwa"   data-district="Polonnaruwa"   d="M181,274 L206,234 L206,227 L248,227 L284,213 L284,254 L248,294 L206,294 Z" />
+            <path class="district-path" id="d-Puttalam"      data-district="Puttalam"      d="M3,180 L25,180 L25,213 L25,288 L3,288 Z" />
+            <path class="district-path" id="d-Kurunegala"    data-district="Kurunegala"    d="M25,213 L49,257 L78,274 L127,281 L181,274 L181,321 L152,348 L127,362 L78,348 L49,328 L25,328 L25,288 Z" />
+            <path class="district-path" id="d-Matale"        data-district="Matale"        d="M181,274 L206,294 L248,294 L248,335 L206,362 L181,342 L181,321 Z" />
+            <path class="district-path" id="d-Kandy"         data-district="Kandy"         d="M127,362 L152,348 L181,321 L181,342 L206,362 L181,396 L152,409 L127,396 L107,375 Z" />
+            <path class="district-path" id="d-Kegalle"       data-district="Kegalle"       d="M49,328 L78,348 L127,362 L107,375 L127,396 L107,409 L78,409 L49,389 Z" />
+            <path class="district-path" id="d-Gampaha"       data-district="Gampaha"       d="M3,328 L25,328 L49,328 L49,362 L25,362 L3,362 Z" />
+            <path class="district-path" id="d-Colombo"       data-district="Colombo"       d="M3,362 L49,362 L49,389 L78,409 L49,409 L25,402 L3,402 Z" />
+            <path class="district-path" id="d-Kalutara"      data-district="Kalutara"      d="M3,402 L49,409 L78,409 L78,456 L53,470 L25,463 L3,443 Z" />
+            <path class="district-path" id="d-NuwaraEliya"   data-district="Nuwara Eliya"  d="M152,409 L181,396 L206,362 L248,335 L231,375 L206,409 L181,429 L152,429 Z" />
+            <path class="district-path" id="d-Badulla"       data-district="Badulla"       d="M206,362 L248,335 L284,348 L305,375 L284,423 L248,436 L206,429 L206,409 Z" />
+            <path class="district-path" id="d-Ratnapura"     data-district="Ratnapura"     d="M78,409 L107,409 L152,409 L152,429 L181,429 L181,456 L140,470 L107,470 L78,456 Z" />
+            <path class="district-path" id="d-Moneragala"    data-district="Moneragala"    d="M248,436 L284,423 L305,375 L346,409 L346,483 L305,497 L264,497 L248,470 Z" />
+            <path class="district-path" id="d-Galle"         data-district="Galle"         d="M53,470 L78,456 L107,470 L140,470 L157,490 L140,524 L102,537 L66,531 L53,504 Z" />
+            <path class="district-path" id="d-Matara"        data-district="Matara"        d="M140,470 L181,456 L206,470 L206,497 L185,531 L157,537 L140,524 L157,490 Z" />
+            <path class="district-path" id="d-Hambantota"    data-district="Hambantota"    d="M206,470 L248,470 L264,497 L305,497 L305,531 L264,537 L231,531 L206,497 Z" />
+            <path class="district-path" id="d-Ampara"        data-district="Ampara"        d="M248,335 L284,348 L346,409 L346,483 L305,497 L264,497 L248,470 L248,436 L284,423 L284,348 Z" />
+            <path class="district-path" id="d-Batticaloa"    data-district="Batticaloa"    d="M248,294 L284,254 L284,348 L248,335 Z" />
+
+            <!-- District labels -->
+            <text class="district-label" x="96"  y="28">Jaffna</text>
+            <text class="district-label" x="128" y="80">Kilinochchi</text>
+            <text class="district-label" x="46"  y="120">Mannar</text>
+            <text class="district-label" x="210" y="108">Mullaitivu</text>
+            <text class="district-label" x="128" y="135">Vavuniya</text>
+            <text class="district-label" x="112" y="205">Anuradhapura</text>
+            <text class="district-label" x="242" y="182">Trincomalee</text>
+            <text class="district-label" x="232" y="255">Polonnaruwa</text>
+            <text class="district-label" x="14"  y="234">Puttalam</text>
+            <text class="district-label" x="100" y="305">Kurunegala</text>
+            <text class="district-label" x="210" y="320">Matale</text>
+            <text class="district-label" x="158" y="372">Kandy</text>
+            <text class="district-label" x="82"  y="372">Kegalle</text>
+            <text class="district-label" x="26"  y="345">Gampaha</text>
+            <text class="district-label" x="28"  y="382">Colombo</text>
+            <text class="district-label" x="34"  y="435">Kalutara</text>
+            <text class="district-label" x="192" y="410">N. Eliya</text>
+            <text class="district-label" x="252" y="398">Badulla</text>
+            <text class="district-label" x="128" y="442">Ratnapura</text>
+            <text class="district-label" x="300" y="448">Moneragala</text>
+            <text class="district-label" x="100" y="504">Galle</text>
+            <text class="district-label" x="172" y="504">Matara</text>
+            <text class="district-label" x="254" y="508">Hambantota</text>
+            <text class="district-label" x="298" y="420">Ampara</text>
+            <text class="district-label" x="268" y="312">Batticaloa</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rankings + info panel -->
+    <div class="col-lg-7 col-xl-8">
+      <!-- Stat cards -->
+      <div class="row g-3 mb-4" id="map-kpi-row">
+        <div class="col-6 col-md-3">
+          <div class="card border-0 shadow-sm text-center p-3 h-100">
+            <div class="fs-3 fw-bold text-success" id="kpi-max-val">—</div>
+            <div class="small text-muted">Highest District</div>
+            <div class="fw-semibold small text-success" id="kpi-max-name">—</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card border-0 shadow-sm text-center p-3 h-100">
+            <div class="fs-3 fw-bold text-primary" id="kpi-avg-val">—</div>
+            <div class="small text-muted">National Average</div>
+            <div class="fw-semibold small text-primary" id="kpi-avg-unit">—</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card border-0 shadow-sm text-center p-3 h-100">
+            <div class="fs-3 fw-bold text-danger" id="kpi-min-val">—</div>
+            <div class="small text-muted">Lowest District</div>
+            <div class="fw-semibold small text-danger" id="kpi-min-name">—</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card border-0 shadow-sm text-center p-3 h-100">
+            <div class="fs-3 fw-bold text-warning" id="kpi-count">—</div>
+            <div class="small text-muted">Districts with Data</div>
+            <div class="fw-semibold small text-muted" id="kpi-year-label">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rankings table -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0" id="rank-title">District Rankings</h6>
+          <button class="btn btn-outline-success btn-sm" id="export-rank-btn" style="display:none">
+            <i class="bi bi-download me-1"></i>Export CSV
+          </button>
+        </div>
+        <div class="card-body p-0" style="max-height:440px;overflow-y:auto">
+          <table class="table table-hover align-middle mb-0 table-sm">
+            <thead class="table-success" style="position:sticky;top:0;z-index:1">
+              <tr>
+                <th width="42">#</th>
+                <th>District</th>
+                <th class="text-end">Value</th>
+                <th class="text-end">vs Avg</th>
+                <th class="text-end" width="80">Bar</th>
+              </tr>
+            </thead>
+            <tbody id="rank-tbody">
+              <tr><td colspan="5" class="text-center text-muted py-4">
+                Select options above and click <strong>Load Map</strong>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const GREEN_MIN = [232, 245, 233];  // #e8f5e9
+const GREEN_MAX = [46,  125,  50];  // #2e7d32
+const GREY = '#d0d0d0';
+
+function colorScale(val, min, max) {
+  if (val == null) return GREY;
+  const t = max === min ? 0.5 : Math.max(0, Math.min(1, (val - min) / (max - min)));
+  const r = Math.round(GREEN_MIN[0] + (GREEN_MAX[0] - GREEN_MIN[0]) * t);
+  const g = Math.round(GREEN_MIN[1] + (GREEN_MAX[1] - GREEN_MIN[1]) * t);
+  const b = Math.round(GREEN_MIN[2] + (GREEN_MAX[2] - GREEN_MIN[2]) * t);
+  return `rgb(${r},${g},${b})`;
+}
+
+function fmt(v) {
+  if (v == null) return '—';
+  if (Math.abs(v) >= 1e6) return (v/1e6).toFixed(2)+'M';
+  if (Math.abs(v) >= 1e3) return v.toLocaleString('en-US',{maximumFractionDigits:0});
+  return v.toLocaleString('en-US',{maximumFractionDigits:1});
+}
+
+let rankData = [];
+let metricLabel = '';
+
+async function loadMap() {
+  const crop   = document.getElementById('map-crop').value;
+  const year   = document.getElementById('map-year').value;
+  const metric = document.getElementById('map-metric').value;
+  metricLabel  = document.getElementById('map-metric').selectedOptions[0].text;
+
+  document.getElementById('map-loading').style.display = 'block';
+  document.getElementById('rank-title').textContent = 'Loading…';
+  document.querySelectorAll('.district-path').forEach(p => { p.style.fill = GREY; });
+
+  try {
+    const res  = await fetch(`/api/historical/${crop}/districts-summary?year=${year}`);
+    const data = await res.json();
+    const rows = data.districts || [];
+
+    // Build lookup
+    const lookup = {};
+    rows.forEach(d => { lookup[d.district] = d[metric] ?? null; });
+
+    const vals = rows.map(d => d[metric]).filter(v => v != null && v > 0);
+    if (!vals.length) {
+      document.getElementById('rank-title').textContent = 'No data for this crop / year';
+      document.getElementById('map-loading').style.display = 'none';
+      return;
+    }
+
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const avgV = vals.reduce((a,b)=>a+b,0)/vals.length;
+
+    // Colour the paths
+    document.querySelectorAll('.district-path').forEach(path => {
+      const name = path.getAttribute('data-district');
+      const val  = lookup[name] ?? null;
+      path.style.fill = colorScale(val, minV, maxV);
+      path._val = val;
+      path._name = name;
+    });
+
+    // Legend range
+    document.getElementById('legend-range').textContent =
+      `${fmt(minV)} – ${fmt(maxV)}`;
+
+    // KPI cards
+    const sorted = [...vals].sort((a,b)=>b-a);
+    const maxRow = rows.find(d => d[metric] === maxV);
+    const minRow = rows.find(d => d[metric] === minV);
+    document.getElementById('kpi-max-val').textContent  = fmt(maxV);
+    document.getElementById('kpi-max-name').textContent = maxRow?.district || '—';
+    document.getElementById('kpi-avg-val').textContent  = fmt(avgV);
+    document.getElementById('kpi-avg-unit').textContent = metricLabel;
+    document.getElementById('kpi-min-val').textContent  = fmt(minV);
+    document.getElementById('kpi-min-name').textContent = minRow?.district || '—';
+    document.getElementById('kpi-count').textContent    = vals.length;
+    document.getElementById('kpi-year-label').textContent = `Year ${year}`;
+
+    // Rankings table
+    rankData = Object.entries(lookup)
+      .filter(([,v]) => v != null && v > 0)
+      .sort(([,a],[,b])=>b-a);
+
+    document.getElementById('rank-title').textContent =
+      `${crop.charAt(0).toUpperCase()+crop.slice(1)} — ${metricLabel} (${year})`;
+
+    document.getElementById('rank-tbody').innerHTML = rankData.map(([name, val], i) => {
+      const pct  = maxV ? (val/maxV*100).toFixed(0) : 0;
+      const diff = val - avgV;
+      const diffStr = (diff >= 0 ? '+' : '') + fmt(diff);
+      const diffCls = diff >= 0 ? 'text-success' : 'text-danger';
+      return `<tr class="rank-row" data-district="${name}" style="cursor:pointer">
+        <td><span class="badge ${i<3?'bg-success':'bg-light text-dark'} fw-normal">${i+1}</span></td>
+        <td class="fw-semibold">${name}</td>
+        <td class="text-end">${fmt(val)}</td>
+        <td class="text-end ${diffCls} small">${diffStr}</td>
+        <td class="text-end">
+          <div style="background:#e8f5e9;border-radius:4px;height:8px;width:70px;display:inline-block;vertical-align:middle">
+            <div style="background:#2e7d32;height:8px;border-radius:4px;width:${pct}%"></div>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+
+    // Row hover → highlight district
+    document.querySelectorAll('.rank-row').forEach(row => {
+      row.addEventListener('mouseenter', () => highlightDistrict(row.dataset.district, true));
+      row.addEventListener('mouseleave', () => highlightDistrict(row.dataset.district, false));
+      row.addEventListener('click', () => {
+        window.location = `/compare?crop=${crop}`;
+      });
+    });
+
+    document.getElementById('export-rank-btn').style.display = 'inline-block';
+  } catch(e) {
+    document.getElementById('rank-title').textContent = 'Error loading data: ' + e.message;
+  }
+  document.getElementById('map-loading').style.display = 'none';
+}
+
+function highlightDistrict(name, on) {
+  const p = document.querySelector(`[data-district="${name}"]`);
+  if (p) {
+    p.style.strokeWidth = on ? '3' : '1.5';
+    p.style.stroke      = on ? '#f57c00' : '#fff';
+  }
+}
+
+// Tooltip
+const tooltip = document.getElementById('map-tooltip');
+const mapWrap = document.getElementById('map-wrap');
+
+document.querySelectorAll('.district-path').forEach(path => {
+  path.addEventListener('mousemove', function(e) {
+    const name = this.getAttribute('data-district');
+    const val  = this._val;
+    const rect = mapWrap.getBoundingClientRect();
+    document.getElementById('tt-name').textContent = name;
+    document.getElementById('tt-val').textContent  =
+      val != null ? `${metricLabel || 'Value'}: ${fmt(val)}` : 'No data for this year';
+    // Rank
+    const rank = rankData.findIndex(([n]) => n === name);
+    document.getElementById('tt-rank').textContent =
+      rank >= 0 ? `Rank #${rank+1} of ${rankData.length}` : '';
+    tooltip.style.display = 'block';
+    tooltip.style.left = (e.clientX - rect.left + 14) + 'px';
+    tooltip.style.top  = (e.clientY - rect.top  - 10) + 'px';
+    highlightDistrict(name, true);
+  });
+  path.addEventListener('mouseleave', function() {
+    tooltip.style.display = 'none';
+    highlightDistrict(this.getAttribute('data-district'), false);
+  });
+});
+
+// Export CSV
+document.getElementById('export-rank-btn').addEventListener('click', () => {
+  const crop = document.getElementById('map-crop').value;
+  const year = document.getElementById('map-year').value;
+  const rows = [['Rank','District', metricLabel],
+    ...rankData.map(([name,val], i) => [i+1, name, val ?? ''])];
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv,' + encodeURIComponent(csv);
+  a.download = `sl_${crop}_${year}_districts.csv`;
+  a.click();
+});
+
+document.getElementById('map-load-btn').addEventListener('click', loadMap);
+</script>
+{% endblock %}

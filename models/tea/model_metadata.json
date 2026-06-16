@@ -1,0 +1,110 @@
+{
+  "yield_kg_ha": {
+    "best_model": "XGBoost",
+    "all_scores": {
+      "GradientBoosting": {
+        "train_r2": 0.9987,
+        "test_r2": -0.7217
+      },
+      "RandomForest": {
+        "train_r2": 0.9663,
+        "test_r2": -0.9237
+      },
+      "Ridge": {
+        "train_r2": 0.802,
+        "test_r2": -1.2459
+      },
+      "XGBoost": {
+        "train_r2": 0.9988,
+        "test_r2": -0.8365
+      }
+    },
+    "n_features": 38,
+    "n_train": 380,
+    "n_test": 50,
+    "train_metrics": {
+      "r2": 0.9982,
+      "mae": 9.19,
+      "rmse": 11.79,
+      "mape": 0.77
+    },
+    "test_metrics": {
+      "r2": 0.9981,
+      "mae": 7.65,
+      "rmse": 10.01,
+      "mape": 0.68
+    }
+  },
+  "production_mt": {
+    "best_model": "XGBoost",
+    "all_scores": {
+      "GradientBoosting": {
+        "train_r2": 1.0,
+        "test_r2": 0.8826
+      },
+      "RandomForest": {
+        "train_r2": 0.995,
+        "test_r2": 0.8762
+      },
+      "Ridge": {
+        "train_r2": 0.9809,
+        "test_r2": 0.8808
+      },
+      "XGBoost": {
+        "train_r2": 1.0,
+        "test_r2": 0.8757
+      }
+    },
+    "n_features": 38,
+    "n_train": 380,
+    "n_test": 50,
+    "train_metrics": {
+      "r2": 0.9999,
+      "mae": 171.55,
+      "rmse": 231.62,
+      "mape": 1.91
+    },
+    "test_metrics": {
+      "r2": 0.9999,
+      "mae": 168.52,
+      "rmse": 207.37,
+      "mape": 2.01
+    }
+  },
+  "harvested_extent_ha": {
+    "best_model": "XGBoost",
+    "all_scores": {
+      "GradientBoosting": {
+        "train_r2": 1.0,
+        "test_r2": 0.9813
+      },
+      "RandomForest": {
+        "train_r2": 0.9969,
+        "test_r2": 0.9901
+      },
+      "Ridge": {
+        "train_r2": 0.9891,
+        "test_r2": 0.9616
+      },
+      "XGBoost": {
+        "train_r2": 1.0,
+        "test_r2": 0.9833
+      }
+    },
+    "n_features": 38,
+    "n_train": 380,
+    "n_test": 50,
+    "train_metrics": {
+      "r2": 0.9999,
+      "mae": 106.95,
+      "rmse": 145.56,
+      "mape": 1.46
+    },
+    "test_metrics": {
+      "r2": 1.0,
+      "mae": 99.3,
+      "rmse": 123.3,
+      "mape": 1.26
+    }
+  }
+}

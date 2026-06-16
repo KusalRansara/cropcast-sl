@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Model Information — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+
+<section class="page-header">
+  <div class="container">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/">Home</a></li>
+        <li class="breadcrumb-item active">Model Info</li>
+      </ol>
+    </nav>
+    <h1 class="page-title"><i class="bi bi-cpu me-2 text-primary"></i>Model Information</h1>
+    <p class="page-subtitle">Architecture, feature engineering, and cross-validated accuracy metrics for all trained models.</p>
+  </div>
+</section>
+
+<section class="py-5 section-light">
+  <div class="container">
+
+    <!-- Architecture Overview -->
+    <div class="row g-4 mb-5">
+      <div class="col-12">
+        <div class="section-header mb-4">
+          <span class="section-tag">Architecture</span>
+          <h2 class="section-title">Machine Learning Pipeline</h2>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="arch-card">
+          <div class="arch-step">1</div>
+          <h6 class="fw-semibold mt-3">Data Preprocessing</h6>
+          <ul class="small text-muted list-unstyled mt-2">
+            <li>✓ 6 Excel files parsed and merged</li>
+            <li>✓ District name normalisation</li>
+            <li>✓ Season encoding (Maha / Yala)</li>
+            <li>✓ Climate data merged (NASA POWER)</li>
+            <li>✓ Soil data merged (SoilGrids API)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="arch-card">
+          <div class="arch-step">2</div>
+          <h6 class="fw-semibold mt-3">Feature Engineering</h6>
+          <ul class="small text-muted list-unstyled mt-2">
+            <li>✓ Lag-1 and Lag-2 features per target</li>
+            <li>✓ 3-year rolling mean</li>
+            <li>✓ Polynomial year features (year²)</li>
+            <li>✓ Normalised year (0–1 scale)</li>
+            <li>✓ Label-encoded district</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="arch-card">
+          <div class="arch-step">3</div>
+          <h6 class="fw-semibold mt-3">Model Selection</h6>
+          <ul class="small text-muted list-unstyled mt-2">
+            <li>✓ 5-fold cross-validation</li>
+            <li>✓ Gradient Boosting Regressor</li>
+            <li>✓ Random Forest Regressor</li>
+            <li>✓ Linear Regression (baseline)</li>
+            <li>✓ Best CV R² model saved per target</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accuracy Per Crop -->
+    <div class="section-header mb-4">
+      <span class="section-tag">Accuracy</span>
+      <h2 class="section-title">Cross-Validated Model Performance</h2>
+      <p class="section-desc">5-fold CV R² scores per crop and target variable. Higher is better (max 1.0).</p>
+    </div>
+
+    <!-- Crop accuracy tabs -->
+    <div class="d-flex flex-wrap gap-2 mb-4" id="model-crop-tabs">
+      {% for key, cfg in crops.items() %}
+      <button class="btn btn-sm {% if loop.first %}btn-primary{% else %}btn-outline-secondary{% endif %} model-tab-btn"
+              data-crop="{{ key }}">{{ cfg.emoji }} {{ cfg.label }}</button>
+      {% endfor %}
+    </div>
+
+    <div id="model-stats-panel">
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+      </div>
+    </div>
+
+    <!-- Feature Importance section -->
+    <div class="card border-0 shadow-sm mt-5">
+      <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0 fw-semibold">Feature Groups Used</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <div class="feature-group">
+              <h6 class="small fw-semibold text-primary"><i class="bi bi-calendar3 me-2"></i>Temporal</h6>
+              <ul class="list-unstyled small text-muted">
+                <li>year</li><li>year² (polynomial)</li><li>year_norm (0–1)</li>
+              </ul>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="feature-group">
+              <h6 class="small fw-semibold text-success"><i class="bi bi-geo-alt me-2"></i>Spatial</h6>
+              <ul class="list-unstyled small text-muted">
+                <li>district_enc</li><li>season_enc</li>
+              </ul>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="feature-group">
+              <h6 class="small fw-semibold text-warning"><i class="bi bi-arrow-clockwise me-2"></i>Lag/Rolling</h6>
+              <ul class="list-unstyled small text-muted">
+                <li>yield_lag1, lag2, roll3</li>
+                <li>production_lag1, lag2, roll3</li>
+                <li>extent_lag1, lag2, roll3</li>
+              </ul>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="feature-group">
+              <h6 class="small fw-semibold text-info"><i class="bi bi-cloud-rain me-2"></i>Climate &amp; Soil</h6>
+              <ul class="list-unstyled small text-muted">
+                <li>rainfall_mm, temp_avg_c</li>
+                <li>temp_max_c, temp_min_c</li>
+                <li>humidity_pct</li>
+                <li>soil_ph, soil_clay_pct</li>
+                <li>soil_organic_carbon</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Methodology Note -->
+    <div class="card border-0 shadow-sm mt-4 bg-green-very-soft">
+      <div class="card-body">
+        <h6 class="fw-semibold text-primary"><i class="bi bi-info-circle me-2"></i>Methodology Note</h6>
+        <p class="small text-muted mb-0">
+          Models are trained independently for each crop and target variable (yield, production, extent).
+          Inference uses lag features computed from the most recent historical record for the selected district.
+          Climate and soil values are sourced from real NASA POWER and SoilGrids data where available,
+          and from a calibrated synthetic dataset otherwise. Production data for Tea, Rubber, and Coconut
+          originates from national-level statistics distributed by plantation zone shares.
+        </p>
+      </div>
+    </div>
+
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentCrop = document.querySelector('.model-tab-btn')?.dataset.crop;
+
+document.querySelectorAll('.model-tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.model-tab-btn').forEach(b => {
+      b.className = 'btn btn-sm btn-outline-secondary model-tab-btn';
+    });
+    btn.className = 'btn btn-sm btn-primary model-tab-btn';
+    currentCrop = btn.dataset.crop;
+    loadStats(btn.dataset.crop);
+  });
+});
+
+async function loadStats(crop) {
+  const panel = document.getElementById('model-stats-panel');
+  panel.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>';
+  try {
+    const res = await fetch(`/api/model-stats/${crop}`);
+    if (!res.ok) throw new Error('No model metadata found. Run setup_and_run.bat first.');
+    const meta = await res.json();
+    renderStats(crop, meta);
+  } catch(e) {
+    panel.innerHTML = `<div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-2"></i>${e.message}</div>`;
+  }
+}
+
+function renderStats(crop, meta) {
+  const panel = document.getElementById('model-stats-panel');
+  const targets = Object.keys(meta);
+  if (!targets.length) {
+    panel.innerHTML = '<p class="text-muted">No stats available.</p>';
+    return;
+  }
+
+  // R² chart data
+  const chartLabels = targets.map(t => t.replace(/_/g,' '));
+  const r2vals = targets.map(t => parseFloat((meta[t].cv_r2||0).toFixed(3)));
+  const models = targets.map(t => meta[t].model || '—');
+
+  const statsHTML = `
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom"><h6 class="mb-0 fw-semibold">CV R² by Target</h6></div>
+          <div class="card-body"><canvas id="r2-chart" height="150"></canvas></div>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom"><h6 class="mb-0 fw-semibold">Model Details</h6></div>
+          <div class="card-body p-0">
+            <table class="table table-hover mb-0">
+              <thead class="table-light">
+                <tr><th>Target</th><th>Best Model</th><th>CV R²</th><th>MAE</th><th>RMSE</th></tr>
+              </thead>
+              <tbody>
+                ${targets.map(t => {
+                  const m = meta[t];
+                  const r2 = (m.cv_r2||0).toFixed(3);
+                  const cls = r2 >= 0.8 ? 'text-success' : r2 >= 0.6 ? 'text-warning' : 'text-danger';
+                  return `<tr>
+                    <td class="small">${t.replace(/_/g,' ')}</td>
+                    <td><span class="badge bg-light text-dark">${m.model||'—'}</span></td>
+                    <td><span class="fw-bold ${cls}">${r2}</span></td>
+                    <td class="small text-muted">${m.mae ? fmtNum(m.mae) : '—'}</td>
+                    <td class="small text-muted">${m.rmse ? fmtNum(m.rmse) : '—'}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  panel.innerHTML = statsHTML;
+
+  const colors = r2vals.map(v => v>=0.8?'rgba(46,125,50,0.8)':v>=0.6?'rgba(245,124,0,0.8)':'rgba(198,40,40,0.8)');
+  new Chart(document.getElementById('r2-chart'), {
+    type:'bar',
+    data:{
+      labels: chartLabels,
+      datasets:[{
+        label:'CV R²',
+        data: r2vals,
+        backgroundColor: colors,
+        borderRadius:4
+      }]
+    },
+    options:{
+      indexAxis:'y',
+      responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` R² = ${c.parsed.x}`}}},
+      scales:{
+        x:{min:0,max:1,grid:{color:'#f5f5f5'},ticks:{format:{style:'percent'}}},
+        y:{grid:{display:false}}
+      }
+    }
+  });
+}
+
+if (currentCrop) loadStats(currentCrop);
+</script>
+{% endblock %}

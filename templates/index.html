@@ -1,0 +1,546 @@
+{% extends "base.html" %}
+{% block title %}CropCast Sri Lanka — Agricultural Yield Intelligence Platform{% endblock %}
+
+{% block content %}
+
+<!-- ── Hero ──────────────────────────────────────────────────── -->
+<section class="hero-section">
+  <div class="container hero-content">
+    <div class="row align-items-center">
+      <div class="col-lg-7">
+        <div class="hero-eyebrow">
+          <i class="bi bi-shield-check"></i>
+          Data-Validated &nbsp;&bull;&nbsp; 25 Districts &nbsp;&bull;&nbsp; 4 Major Crops
+        </div>
+        <h1 class="hero-title">
+          Sri Lanka <span class="accent">Agricultural</span><br/>Intelligence Platform
+        </h1>
+        <p class="hero-subtitle">
+          District-level harvest yield, production and extent forecasts for Paddy, Tea, Rubber and Coconut — powered by machine learning and validated against 45 years of national agricultural records.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mt-4">
+          <a href="/predict" class="btn-hero-primary">
+            <i class="bi bi-graph-up-arrow me-2"></i>Get a Forecast
+          </a>
+          <a href="/explore" class="btn-hero-ghost">
+            <i class="bi bi-bar-chart me-2"></i>Explore Data
+          </a>
+        </div>
+        <div class="hero-stats">
+          <div>
+            <span class="hero-stat-num">45<span style="font-size:1.2rem;font-weight:500"> yrs</span></span>
+            <span class="hero-stat-label">Historical Data</span>
+          </div>
+          <div>
+            <span class="hero-stat-num">25</span>
+            <span class="hero-stat-label">Districts Covered</span>
+          </div>
+          <div>
+            <span class="hero-stat-num">4</span>
+            <span class="hero-stat-label">Crop Sectors</span>
+          </div>
+          <div>
+            <span class="hero-stat-num">3</span>
+            <span class="hero-stat-label">ML Algorithms</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Trust Bar ───────────────────────────────────────────────── -->
+<div class="trust-bar">
+  <div class="container d-flex flex-wrap align-items-center gap-3">
+    <span class="trust-label">Data from</span>
+    <span class="trust-logo"><i class="bi bi-building me-1"></i>Dept. of Agriculture</span>
+    <span class="trust-logo"><i class="bi bi-droplet me-1"></i>Tea Research Institute</span>
+    <span class="trust-logo"><i class="bi bi-tree me-1"></i>Rubber Research Institute</span>
+    <span class="trust-logo"><i class="bi bi-globe me-1"></i>NASA POWER Climate</span>
+    <span class="trust-logo"><i class="bi bi-layers me-1"></i>SoilGrids ISRIC</span>
+  </div>
+</div>
+
+<!-- ── Quick Predict Banner ───────────────────────────────────── -->
+<section class="quick-predict-bar py-4 bg-primary-dark">
+  <div class="container">
+    <div class="row align-items-center gy-3">
+      <div class="col-lg-3">
+        <span class="text-white fw-semibold fs-6">
+          <i class="bi bi-lightning-fill me-2 text-warning"></i>Quick Forecast
+        </span>
+      </div>
+      <div class="col-lg-7">
+        <div class="row g-2">
+          <div class="col-sm-3">
+            <select class="form-select form-select-sm" id="qp-crop">
+              <option value="">Crop…</option>
+              {% for key, cfg in crops.items() %}
+              <option value="{{ key }}">{{ cfg.emoji }} {{ cfg.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-3">
+            <select class="form-select form-select-sm" id="qp-district" disabled>
+              <option value="">District…</option>
+            </select>
+          </div>
+          <div class="col-sm-3">
+            <select class="form-select form-select-sm" id="qp-season" disabled>
+              <option value="">Season…</option>
+            </select>
+          </div>
+          <div class="col-sm-3">
+            <input type="number" class="form-control form-control-sm" id="qp-year"
+                   placeholder="Year (e.g. 2030)" min="2025" max="2050" />
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-2 text-lg-end">
+        <button class="btn btn-warning btn-sm fw-semibold px-4" id="qp-btn">
+          <i class="bi bi-arrow-right me-1"></i>Predict
+        </button>
+      </div>
+    </div>
+    <!-- Result row -->
+    <div id="qp-result" class="qp-result-row d-none mt-3"></div>
+  </div>
+</section>
+
+<!-- ── Crop Cards ─────────────────────────────────────────────── -->
+<section class="section-white py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="section-tag">Supported Crops</span>
+      <h2 class="section-title">Four Major Export &amp; Subsistence Crops</h2>
+      <p class="section-desc mx-auto">
+        Yield intelligence for the four most economically significant crops in Sri Lanka,
+        covering all major cultivation districts with season-specific models.
+      </p>
+    </div>
+    <div class="row g-4">
+      {% set crop_imgs = {
+        'paddy':   'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=600&q=80',
+        'tea':     'https://images.unsplash.com/photo-1564890369478-c89ca6d9cde9?w=600&q=80',
+        'rubber':  'https://images.unsplash.com/photo-1621451537084-482c73073a0f?w=600&q=80',
+        'coconut': 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&q=80'
+      } %}
+      {% for key, cfg in crops.items() %}
+      <div class="col-md-6 col-xl-3">
+        <div class="crop-card">
+          <div class="crop-card-img" style="background-image:url('{{ crop_imgs.get(key, '') }}')">
+            <span class="crop-emoji">{{ cfg.emoji }}</span>
+          </div>
+          <div class="crop-card-body">
+            <h5 class="crop-card-title">{{ cfg.label }}</h5>
+            <div class="crop-meta">
+              <span class="crop-meta-item">
+                <i class="bi bi-calendar3 me-1"></i>
+                {{ cfg.seasons | join(' / ') }}
+              </span>
+              <span class="crop-meta-item">
+                <i class="bi bi-rulers me-1"></i>
+                {{ cfg.unit_yield }}
+              </span>
+            </div>
+            <a href="/predict?crop={{ key }}" class="btn btn-outline-primary btn-sm w-100 mt-3">
+              Predict {{ cfg.label }} →
+            </a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ── News Carousel ──────────────────────────────────────────── -->
+<section class="news-section py-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+      <div>
+        <span class="section-tag">Latest Updates</span>
+        <h2 class="section-title mb-0">Sri Lanka Agricultural News</h2>
+      </div>
+      <span class="small text-muted" id="news-status"></span>
+    </div>
+
+    <div id="newsCarousel" class="carousel slide news-carousel-wrap" data-bs-ride="carousel" data-bs-interval="6000">
+
+      <!-- Indicators -->
+      <div class="carousel-indicators news-dots" id="news-indicators"></div>
+
+      <!-- Slides -->
+      <div class="carousel-inner rounded-3 overflow-hidden" id="news-carousel-inner">
+        <!-- Loading skeleton -->
+        <div class="carousel-item active">
+          <div class="news-slide-card placeholder-glow">
+            <div class="news-slide-meta">
+              <span class="placeholder col-2"></span>
+              <span class="placeholder col-2 ms-2"></span>
+            </div>
+            <div class="news-slide-title placeholder col-8 mt-2"></div>
+            <div class="news-slide-desc placeholder col-12 mt-2"></div>
+            <div class="news-slide-desc placeholder col-10 mt-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <button class="carousel-control-prev news-ctrl" type="button" data-bs-target="#newsCarousel" data-bs-slide="prev">
+        <i class="bi bi-chevron-left"></i>
+      </button>
+      <button class="carousel-control-next news-ctrl" type="button" data-bs-target="#newsCarousel" data-bs-slide="next">
+        <i class="bi bi-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ── How It Works ───────────────────────────────────────────── -->
+<section class="section-light py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="section-tag">Methodology</span>
+      <h2 class="section-title">Built on Rigorous Agricultural Science</h2>
+      <p class="section-desc mx-auto">Every forecast is produced by a validated machine-learning pipeline trained on government-grade historical data and satellite climate records.</p>
+    </div>
+    <div class="row g-4 justify-content-center">
+      <div class="col-md-6 col-lg-3">
+        <div class="method-card text-center">
+          <div class="method-icon bg-green-soft">
+            <i class="bi bi-database-fill text-primary"></i>
+          </div>
+          <h6 class="mt-3 fw-semibold">45 Years of Data</h6>
+          <p class="small text-muted">Historical yield, production and harvested extent for all districts from 1979–2024.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="method-card text-center">
+          <div class="method-icon bg-green-soft">
+            <i class="bi bi-cloud-rain text-primary"></i>
+          </div>
+          <h6 class="mt-3 fw-semibold">Climate &amp; Soil Data</h6>
+          <p class="small text-muted">NASA POWER rainfall &amp; temperature and SoilGrids pH, clay, and organic carbon values per district.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="method-card text-center">
+          <div class="method-icon bg-green-soft">
+            <i class="bi bi-gear-fill text-primary"></i>
+          </div>
+          <h6 class="mt-3 fw-semibold">Feature Engineering</h6>
+          <p class="small text-muted">Lag features, rolling averages, polynomial year terms, season encoding, and district embeddings.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="method-card text-center">
+          <div class="method-icon bg-green-soft">
+            <i class="bi bi-cpu-fill text-primary"></i>
+          </div>
+          <h6 class="mt-3 fw-semibold">5-Fold CV Selection</h6>
+          <p class="small text-muted">Gradient Boosting, Random Forest, and Linear Regression compete per target; best model wins.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── National Trend Snapshot ────────────────────────────────── -->
+<section class="section-white py-5">
+  <div class="container">
+    <div class="mb-4">
+      <span class="section-tag">Overview</span>
+      <h2 class="section-title">National Yield Trends (1979–2024)</h2>
+      <p class="section-desc">District-averaged yield over four decades of records. Select a crop to update the chart.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-4" id="trend-crop-tabs">
+      {% for key, cfg in crops.items() %}
+      <button class="btn btn-sm {% if loop.first %}btn-primary{% else %}btn-outline-secondary{% endif %} crop-tab-btn"
+              data-crop="{{ key }}">{{ cfg.emoji }} {{ cfg.label }}</button>
+      {% endfor %}
+    </div>
+    <div class="chart-card">
+      <canvas id="nationalTrendChart" height="100"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ── District Highlights ────────────────────────────────────── -->
+<section class="section-light py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="section-tag">Regional Intelligence</span>
+      <h2 class="section-title">Top Performing Districts</h2>
+      <p class="section-desc mx-auto">Ranked by historical average yield. Drill into any district for season-level forecasts.</p>
+    </div>
+    <div class="row g-4">
+      {% for key, cfg in crops.items() %}
+      <div class="col-md-6 col-xl-3">
+        <div class="district-card">
+          <div class="district-card-header" style="background: linear-gradient(135deg, {{ cfg.color }}22, {{ cfg.color }}44);">
+            <span class="fs-3">{{ cfg.emoji }}</span>
+            <span class="fw-semibold">{{ cfg.label }}</span>
+          </div>
+          <div id="top-districts-{{ key }}" class="district-list">
+            <div class="text-center py-3">
+              <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ── Platform Features ──────────────────────────────────────── -->
+<section class="section-white py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="section-tag">Platform Capabilities</span>
+      <h2 class="section-title">Everything you need for crop planning</h2>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-4">
+        <a href="/predict" class="text-decoration-none">
+          <div class="feature-card">
+            <div class="feature-icon-wrap"><i class="bi bi-graph-up-arrow text-success fs-4"></i></div>
+            <h6 class="feature-title">Yield &amp; Production Forecasts <i class="bi bi-arrow-right ms-1 text-success small"></i></h6>
+            <p class="feature-desc">Season-specific predictions for yield (kg/ha), total production (MT), and harvested extent (ha) at district resolution.</p>
+          </div>
+        </a>
+      </div>
+      <div class="col-md-6 col-lg-4">
+        <a href="/explore" class="text-decoration-none">
+          <div class="feature-card">
+            <div class="feature-icon-wrap"><i class="bi bi-table text-success fs-4"></i></div>
+            <h6 class="feature-title">Data Explorer <i class="bi bi-arrow-right ms-1 text-success small"></i></h6>
+            <p class="feature-desc">Browse, filter and download historical records for any district, crop and season — export to CSV in one click.</p>
+          </div>
+        </a>
+      </div>
+      <div class="col-md-6 col-lg-4">
+        <a href="/compare" class="text-decoration-none">
+          <div class="feature-card">
+            <div class="feature-icon-wrap"><i class="bi bi-bar-chart-steps text-success fs-4"></i></div>
+            <h6 class="feature-title">District Comparison <i class="bi bi-arrow-right ms-1 text-success small"></i></h6>
+            <p class="feature-desc">Side-by-side analysis of two districts across all metrics — identify the best cultivation zone for your crop.</p>
+          </div>
+        </a>
+      </div>
+      <div class="col-md-6 col-lg-4">
+        <a href="/trends" class="text-decoration-none">
+          <div class="feature-card">
+            <div class="feature-icon-wrap"><i class="bi bi-bar-chart-line text-success fs-4"></i></div>
+            <h6 class="feature-title">Trend Analysis <i class="bi bi-arrow-right ms-1 text-success small"></i></h6>
+            <p class="feature-desc">Multi-decade yield trend charts with crop and district filters — spot long-term patterns and cyclical risks.</p>
+          </div>
+        </a>
+      </div>
+      <div class="col-md-6 col-lg-4">
+        <a href="/alerts" class="text-decoration-none">
+          <div class="feature-card">
+            <div class="feature-icon-wrap"><i class="bi bi-bell-fill text-success fs-4"></i></div>
+            <h6 class="feature-title">Email Harvest Alerts <i class="bi bi-arrow-right ms-1 text-success small"></i></h6>
+            <p class="feature-desc">Configure automatic email notifications when forecasts are updated for your tracked district and crop.</p>
+          </div>
+        </a>
+      </div>
+      <div class="col-md-6 col-lg-4">
+        <a href="/history" class="text-decoration-none">
+          <div class="feature-card">
+            <div class="feature-icon-wrap"><i class="bi bi-clock-history text-success fs-4"></i></div>
+            <h6 class="feature-title">Prediction History <i class="bi bi-arrow-right ms-1 text-success small"></i></h6>
+            <p class="feature-desc">All your past forecasts saved to your account — track how your projections evolve season by season.</p>
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CTA ───────────────────────────────────────────────────── -->
+<section class="cta-section py-6" style="padding:5rem 0;">
+  <div class="container text-center">
+    <span class="hero-eyebrow mb-3">District-Level Precision</span>
+    <h2 class="text-white fw-bold mb-3" style="font-size:clamp(1.5rem,3vw,2.2rem);letter-spacing:-0.03em;">
+      Make data-driven decisions<br/>for your agricultural operations
+    </h2>
+    <p class="mb-4" style="color:rgba(255,255,255,0.7);max-width:520px;margin:0 auto 2rem;">
+      Select your district, crop, season and target year to receive a machine-learning-based harvest projection with confidence bounds.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center gap-3">
+      <a href="/predict" class="btn-hero-primary">
+        <i class="bi bi-graph-up-arrow me-2"></i>Run a Forecast
+      </a>
+      <a href="/map" class="btn-hero-ghost">
+        <i class="bi bi-geo-alt me-2"></i>View District Map
+      </a>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── News Carousel ─────────────────────────────────────────────
+async function loadNews() {
+  try {
+    const items = await fetch('/api/news').then(r => r.json());
+    const inner  = document.getElementById('news-carousel-inner');
+    const dots   = document.getElementById('news-indicators');
+    const status = document.getElementById('news-status');
+    if (!items || !items.length) return;
+
+    inner.innerHTML = items.map((n, idx) => `
+      <div class="carousel-item ${idx === 0 ? 'active' : ''}">
+        <div class="news-slide-card">
+          <div class="news-slide-meta">
+            <span class="news-source-badge"><i class="bi bi-newspaper me-1"></i>${n.source}</span>
+            ${n.published ? `<span class="news-slide-date"><i class="bi bi-clock me-1"></i>${n.published}</span>` : ''}
+          </div>
+          <h5 class="news-slide-title">${n.title}</h5>
+          <p class="news-slide-desc">${n.description}</p>
+          ${n.link && n.link !== '#'
+            ? `<a href="${n.link}" target="_blank" class="news-read-more">Read full story <i class="bi bi-arrow-up-right-circle ms-1"></i></a>`
+            : ''}
+        </div>
+      </div>`).join('');
+
+    dots.innerHTML = items.map((_, idx) => `
+      <button type="button" data-bs-target="#newsCarousel" data-bs-slide-to="${idx}"
+              class="${idx === 0 ? 'active' : ''}" aria-label="Slide ${idx+1}"></button>`).join('');
+
+    if (status) status.textContent = `${items.length} stories`;
+    new bootstrap.Carousel(document.getElementById('newsCarousel'), {interval: 6000, ride: 'carousel'});
+  } catch(e) { /* silently fail */ }
+}
+loadNews();
+
+// ── Quick Predict ──────────────────────────────────────────────
+const qpCrop = document.getElementById('qp-crop');
+const qpDistrict = document.getElementById('qp-district');
+const qpSeason = document.getElementById('qp-season');
+const qpYear = document.getElementById('qp-year');
+const qpBtn = document.getElementById('qp-btn');
+const qpResult = document.getElementById('qp-result');
+
+qpCrop.addEventListener('change', async () => {
+  const crop = qpCrop.value;
+  qpDistrict.innerHTML = '<option value="">District…</option>';
+  qpSeason.innerHTML = '<option value="">Season…</option>';
+  qpDistrict.disabled = true; qpSeason.disabled = true;
+  if (!crop) return;
+  const [dRes, sRes] = await Promise.all([
+    fetch(`/api/districts/${crop}`).then(r=>r.json()),
+    fetch(`/api/seasons/${crop}`).then(r=>r.json())
+  ]);
+  dRes.districts.forEach(d => qpDistrict.add(new Option(d, d)));
+  sRes.seasons.forEach(s => qpSeason.add(new Option(s, s)));
+  qpDistrict.disabled = false; qpSeason.disabled = false;
+});
+
+qpBtn.addEventListener('click', async () => {
+  const crop = qpCrop.value, district = qpDistrict.value,
+        season = qpSeason.value, year = parseInt(qpYear.value);
+  if (!crop || !district || !season || !year) {
+    qpResult.innerHTML = '<span class="text-warning small">Please fill all fields.</span>';
+    qpResult.classList.remove('d-none'); return;
+  }
+  qpBtn.disabled = true;
+  qpBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  try {
+    const res = await fetch('/api/predict', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({crop, district, season, year})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Error');
+    const p = data.predictions;
+    qpResult.innerHTML = `
+      <div class="row g-3">
+        ${p.yield_kg_ha !== undefined ? `<div class="col-auto"><div class="qp-stat"><span class="qp-stat-val">${fmtNum(p.yield_kg_ha)}</span><span class="qp-stat-lbl">Yield (${data.units.yield})</span></div></div>` : ''}
+        ${p.production_mt !== undefined ? `<div class="col-auto"><div class="qp-stat"><span class="qp-stat-val">${fmtNum(p.production_mt)}</span><span class="qp-stat-lbl">Production (${data.units.production})</span></div></div>` : ''}
+        ${p.harvested_extent_ha !== undefined ? `<div class="col-auto"><div class="qp-stat"><span class="qp-stat-val">${fmtNum(p.harvested_extent_ha)}</span><span class="qp-stat-lbl">Extent (${data.units.extent})</span></div></div>` : ''}
+      </div>`;
+    qpResult.classList.remove('d-none');
+  } catch(e) {
+    qpResult.innerHTML = `<span class="text-danger small">${e.message}</span>`;
+    qpResult.classList.remove('d-none');
+  }
+  qpBtn.disabled = false;
+  qpBtn.innerHTML = '<i class="bi bi-arrow-right me-1"></i>Predict';
+});
+
+// ── National Trend Chart ───────────────────────────────────────
+let trendChart = null;
+const firstCrop = document.querySelector('.crop-tab-btn')?.dataset.crop;
+
+async function loadTrend(crop) {
+  const data = await fetch(`/api/historical/${crop}`).then(r=>r.json());
+  const labels = data.map(d => d.year);
+  const values = data.map(d => d.yield_kg_ha || 0);
+  const ctx = document.getElementById('nationalTrendChart').getContext('2d');
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Average Yield',
+        data: values,
+        borderColor: '#2e7d32',
+        backgroundColor: 'rgba(46,125,50,0.08)',
+        borderWidth: 2.5,
+        pointRadius: 2,
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${fmtNum(ctx.parsed.y)}` } }
+      },
+      scales: {
+        x: { grid: { color: '#f0f0f0' } },
+        y: { grid: { color: '#f0f0f0' }, beginAtZero: false }
+      }
+    }
+  });
+}
+
+document.querySelectorAll('.crop-tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.crop-tab-btn').forEach(b => {
+      b.className = 'btn btn-sm btn-outline-secondary crop-tab-btn';
+    });
+    btn.className = 'btn btn-sm btn-primary crop-tab-btn';
+    loadTrend(btn.dataset.crop);
+  });
+});
+if (firstCrop) loadTrend(firstCrop);
+
+// ── Top Districts ──────────────────────────────────────────────
+async function loadTopDistricts() {
+  const crops = document.querySelectorAll('[id^="top-districts-"]');
+  for (const el of crops) {
+    const crop = el.id.replace('top-districts-', '');
+    try {
+      const data = await fetch(`/api/historical/${crop}/districts-summary?metric=yield_kg_ha`).then(r=>r.json());
+      const top5 = data.slice(0, 5);
+      el.innerHTML = top5.map((d, i) => `
+        <div class="d-flex justify-content-between align-items-center py-2 ${i < top5.length-1 ? 'border-bottom' : ''}">
+          <span class="small">${d.district}</span>
+          <span class="badge bg-green-light text-success fw-semibold">${fmtNum(d.value)}</span>
+        </div>`).join('');
+    } catch {
+      el.innerHTML = '<p class="small text-muted p-3">No data</p>';
+    }
+  }
+}
+loadTopDistricts();
+</script>
+{% endblock %}

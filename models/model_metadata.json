@@ -1,0 +1,143 @@
+{
+  "yield_kg_ha": {
+    "best_model": "GradientBoosting",
+    "features": [
+      "year",
+      "year_sq",
+      "year_norm",
+      "season_enc",
+      "district_enc",
+      "yield_kg_ha_lag1",
+      "production_mt_lag1",
+      "harvested_extent_ha_lag1",
+      "yield_kg_ha_lag2",
+      "production_mt_lag2",
+      "harvested_extent_ha_lag2",
+      "yield_kg_ha_roll3",
+      "production_mt_roll3",
+      "harvested_extent_ha_roll3",
+      "rainfall_mm",
+      "temp_avg_c",
+      "temp_max_c",
+      "temp_min_c",
+      "humidity_pct",
+      "soil_ph",
+      "soil_clay_pct",
+      "soil_organic_carbon",
+      "soil_sand_pct"
+    ],
+    "cv_metrics": {
+      "RandomForest": {
+        "cv_r2_mean": 0.5128,
+        "cv_r2_std": 0.155
+      },
+      "GradientBoosting": {
+        "cv_r2_mean": 0.5174,
+        "cv_r2_std": 0.1435
+      },
+      "LinearRegression": {
+        "cv_r2_mean": 0.5039,
+        "cv_r2_std": 0.1634
+      }
+    },
+    "train_metrics": {
+      "r2": 0.8536,
+      "mae": 253.1,
+      "rmse": 335.75
+    }
+  },
+  "production_mt": {
+    "best_model": "LinearRegression",
+    "features": [
+      "year",
+      "year_sq",
+      "year_norm",
+      "season_enc",
+      "district_enc",
+      "yield_kg_ha_lag1",
+      "production_mt_lag1",
+      "harvested_extent_ha_lag1",
+      "yield_kg_ha_lag2",
+      "production_mt_lag2",
+      "harvested_extent_ha_lag2",
+      "yield_kg_ha_roll3",
+      "production_mt_roll3",
+      "harvested_extent_ha_roll3",
+      "rainfall_mm",
+      "temp_avg_c",
+      "temp_max_c",
+      "temp_min_c",
+      "humidity_pct",
+      "soil_ph",
+      "soil_clay_pct",
+      "soil_organic_carbon",
+      "soil_sand_pct"
+    ],
+    "cv_metrics": {
+      "RandomForest": {
+        "cv_r2_mean": 0.7666,
+        "cv_r2_std": 0.0564
+      },
+      "GradientBoosting": {
+        "cv_r2_mean": 0.7698,
+        "cv_r2_std": 0.0678
+      },
+      "LinearRegression": {
+        "cv_r2_mean": 0.7752,
+        "cv_r2_std": 0.0705
+      }
+    },
+    "train_metrics": {
+      "r2": 0.8259,
+      "mae": 15947.38,
+      "rmse": 31077.9
+    }
+  },
+  "harvested_extent_ha": {
+    "best_model": "RandomForest",
+    "features": [
+      "year",
+      "year_sq",
+      "year_norm",
+      "season_enc",
+      "district_enc",
+      "yield_kg_ha_lag1",
+      "production_mt_lag1",
+      "harvested_extent_ha_lag1",
+      "yield_kg_ha_lag2",
+      "production_mt_lag2",
+      "harvested_extent_ha_lag2",
+      "yield_kg_ha_roll3",
+      "production_mt_roll3",
+      "harvested_extent_ha_roll3",
+      "rainfall_mm",
+      "temp_avg_c",
+      "temp_max_c",
+      "temp_min_c",
+      "humidity_pct",
+      "soil_ph",
+      "soil_clay_pct",
+      "soil_organic_carbon",
+      "soil_sand_pct"
+    ],
+    "cv_metrics": {
+      "RandomForest": {
+        "cv_r2_mean": 0.8459,
+        "cv_r2_std": 0.0536
+      },
+      "GradientBoosting": {
+        "cv_r2_mean": 0.8373,
+        "cv_r2_std": 0.0505
+      },
+      "LinearRegression": {
+        "cv_r2_mean": 0.8067,
+        "cv_r2_std": 0.1029
+      }
+    },
+    "train_metrics": {
+      "r2": 0.9621,
+      "mae": 2163.32,
+      "rmse": 3611.02
+    }
+  }
+}

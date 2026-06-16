@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}My Predictions — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1"><i class="bi bi-clock-history text-success me-2"></i>My Predictions</h1>
+      <p class="text-muted mb-0">Forecast history for {{ user }}</p>
+    </div>
+    <a href="/predict" class="btn btn-success">
+      <i class="bi bi-plus-lg me-1"></i>New Prediction
+    </a>
+  </div>
+
+  {% if predictions %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="history-table">
+          <thead class="table-success">
+            <tr>
+              <th>#</th>
+              <th>Crop</th>
+              <th>District</th>
+              <th>Season</th>
+              <th>Year</th>
+              <th>Yield (kg/ha)</th>
+              <th>Production</th>
+              <th>Date</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in predictions %}
+            <tr>
+              <td class="text-muted small">{{ loop.index }}</td>
+              <td>
+                {% set emojis = {'paddy':'🌾','tea':'🍵','rubber':'🌳','coconut':'🥥'} %}
+                {{ emojis.get(p.crop, '🌱') }}
+                <span class="fw-semibold text-capitalize ms-1">{{ p.crop }}</span>
+              </td>
+              <td>{{ p.district }}</td>
+              <td>{{ p.season or '—' }}</td>
+              <td><span class="badge bg-success-subtle text-success">{{ p.year }}</span></td>
+              <td>{{ "%.1f"|format(p.yield_val) if p.yield_val else '—' }}</td>
+              <td>{{ "%.1f"|format(p.production) if p.production else '—' }}</td>
+              <td class="text-muted small">{{ p.created_at[:16] if p.created_at else '' }}</td>
+              <td>
+                <a href="/predict?crop={{ p.crop }}&district={{ p.district }}&year={{ p.year }}"
+                   class="btn btn-outline-success btn-sm" title="Run again">
+                  <i class="bi bi-arrow-repeat"></i>
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary cards -->
+  <div class="row g-3 mt-4">
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm text-center p-3">
+        <div class="fs-2 fw-bold text-success">{{ predictions|length }}</div>
+        <div class="text-muted small">Total Predictions</div>
+      </div>
+    </div>
+    {% set crops_used = predictions|map(attribute='crop')|unique|list %}
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm text-center p-3">
+        <div class="fs-2 fw-bold text-success">{{ crops_used|length }}</div>
+        <div class="text-muted small">Crops Analysed</div>
+      </div>
+    </div>
+    {% set districts_used = predictions|map(attribute='district')|unique|list %}
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm text-center p-3">
+        <div class="fs-2 fw-bold text-success">{{ districts_used|length }}</div>
+        <div class="text-muted small">Districts Covered</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm text-center p-3">
+        <div class="fs-2 fw-bold text-success">
+          {% if predictions %}{{ predictions[0].created_at[:10] if predictions[0].created_at else '—' }}{% endif %}
+        </div>
+        <div class="text-muted small">Latest Prediction</div>
+      </div>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="text-center py-5">
+    <div class="fs-1 mb-3">📊</div>
+    <h4 class="text-muted">No predictions yet</h4>
+    <p class="text-muted">Head to the Predict page and run your first forecast.</p>
+    <a href="/predict" class="btn btn-success btn-lg mt-2">
+      <i class="bi bi-graph-up-arrow me-2"></i>Start Predicting
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

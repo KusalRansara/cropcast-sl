@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Sign In — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-5 col-lg-4">
+
+        <div class="auth-card">
+          <!-- Logo -->
+          <div class="auth-logo">
+            <span>🌿</span>
+            <span class="fw-bold text-primary">CropCast</span>
+          </div>
+
+          <h4 class="auth-title">Welcome back</h4>
+          <p class="auth-sub">Sign in to access the prediction tools</p>
+
+          {% if success %}
+          <div class="alert alert-success py-2 small">
+            <i class="bi bi-check-circle me-2"></i>{{ success }}
+          </div>
+          {% endif %}
+          {% if error %}
+          <div class="alert alert-danger py-2 small">
+            <i class="bi bi-exclamation-circle me-2"></i>{{ error }}
+          </div>
+          {% endif %}
+
+          <form method="POST" action="/login">
+            <input type="hidden" name="next" value="{{ next }}" />
+
+            <div class="mb-3">
+              <label class="form-label fw-medium small">Username</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-person text-muted"></i></span>
+                <input type="text" class="form-control" name="username"
+                       value="{{ username_val or '' }}"
+                       placeholder="Enter your username" required autofocus />
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label fw-medium small">Password</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-lock text-muted"></i></span>
+                <input type="password" class="form-control" name="password"
+                       placeholder="Enter your password" required id="pw-input" />
+                <button type="button" class="input-group-text bg-white border-start-0"
+                        onclick="togglePw()" title="Show/hide password">
+                  <i class="bi bi-eye text-muted" id="pw-eye"></i>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+              <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+            </button>
+
+            <div class="text-end mt-2">
+              <a href="/forgot-password" class="small text-muted">Forgot password?</a>
+            </div>
+          </form>
+
+          <hr class="my-4" />
+
+          <p class="text-center small text-muted mb-0">
+            Don't have an account?
+            <a href="/register" class="fw-semibold text-primary">Create one free</a>
+          </p>
+        </div>
+
+        <!-- Back link -->
+        <p class="text-center mt-3 small">
+          <a href="/" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Back to home</a>
+        </p>
+
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function togglePw() {
+  const inp = document.getElementById('pw-input');
+  const eye = document.getElementById('pw-eye');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  eye.className = inp.type === 'password' ? 'bi bi-eye text-muted' : 'bi bi-eye-slash text-muted';
+}
+</script>
+{% endblock %}

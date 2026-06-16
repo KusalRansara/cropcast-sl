@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Create Account — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-6 col-lg-5">
+
+        <div class="auth-card">
+          <div class="auth-logo">
+            <span>🌿</span>
+            <span class="fw-bold text-primary">CropCast</span>
+          </div>
+
+          <h4 class="auth-title">Create your account</h4>
+          <p class="auth-sub">Free access to all prediction tools</p>
+
+          {% if error %}
+          <div class="alert alert-danger py-2 small">
+            <i class="bi bi-exclamation-circle me-2"></i>{{ error }}
+          </div>
+          {% endif %}
+
+          <form method="POST" action="/register" novalidate>
+
+            <div class="mb-3">
+              <label class="form-label fw-medium small">Full Name</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-person-badge text-muted"></i></span>
+                <input type="text" class="form-control" name="full_name"
+                       value="{{ v.full_name if v else '' }}"
+                       placeholder="e.g. Kusal Ransara" required />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-medium small">Email Address</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-envelope text-muted"></i></span>
+                <input type="email" class="form-control" name="email"
+                       value="{{ v.email if v else '' }}"
+                       placeholder="you@example.com" required />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-medium small">Username</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-at text-muted"></i></span>
+                <input type="text" class="form-control" name="username"
+                       value="{{ v.username if v else '' }}"
+                       placeholder="Choose a username" required
+                       pattern="[a-zA-Z0-9_]+" title="Letters, numbers and underscores only" />
+              </div>
+              <div class="form-text">Letters, numbers and underscores only.</div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-medium small">Password</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-lock text-muted"></i></span>
+                <input type="password" class="form-control" name="password"
+                       placeholder="At least 6 characters" required minlength="6"
+                       id="pw1" oninput="checkStrength(this.value)" />
+              </div>
+              <div class="password-strength mt-1">
+                <div class="strength-bar" id="strength-bar"></div>
+              </div>
+              <div class="form-text" id="strength-text"></div>
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label fw-medium small">Confirm Password</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-lock-fill text-muted"></i></span>
+                <input type="password" class="form-control" name="confirm"
+                       placeholder="Re-enter password" required id="pw2" />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+              <i class="bi bi-person-plus me-2"></i>Create Account
+            </button>
+          </form>
+
+          <hr class="my-4" />
+
+          <p class="text-center small text-muted mb-0">
+            Already have an account?
+            <a href="/login" class="fw-semibold text-primary">Sign in</a>
+          </p>
+        </div>
+
+        <p class="text-center mt-3 small">
+          <a href="/" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Back to home</a>
+        </p>
+
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function checkStrength(val) {
+  const bar  = document.getElementById('strength-bar');
+  const text = document.getElementById('strength-text');
+  let score = 0;
+  if (val.length >= 6)  score++;
+  if (val.length >= 10) score++;
+  if (/[A-Z]/.test(val)) score++;
+  if (/[0-9]/.test(val)) score++;
+  if (/[^a-zA-Z0-9]/.test(val)) score++;
+  const levels = ['', 'Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong'];
+  const colors = ['', '#ef5350', '#ff7043', '#ffa726', '#66bb6a', '#2e7d32'];
+  bar.style.width  = (score * 20) + '%';
+  bar.style.background = colors[score] || '#e0e0e0';
+  text.textContent = levels[score] || '';
+  text.style.color = colors[score] || '';
+}
+</script>
+{% endblock %}

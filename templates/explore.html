@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Explore Data — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+
+<section class="page-header">
+  <div class="container">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/">Home</a></li>
+        <li class="breadcrumb-item active">Explore Data</li>
+      </ol>
+    </nav>
+    <h1 class="page-title"><i class="bi bi-table me-2 text-primary"></i>Explore Historical Data</h1>
+    <p class="page-subtitle">Visualise district-level agricultural data across 1979–2024.</p>
+  </div>
+</section>
+
+<section class="py-5 section-light">
+  <div class="container">
+
+    <!-- Filters -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label fw-medium">Crop</label>
+            <select class="form-select" id="exp-crop">
+              {% for key, cfg in crops.items() %}
+              <option value="{{ key }}">{{ cfg.emoji }} {{ cfg.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-medium">District</label>
+            <select class="form-select" id="exp-district">
+              <option value="">All Districts (average)</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-medium">Season</label>
+            <select class="form-select" id="exp-season">
+              <option value="">All Seasons</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-medium">Metric</label>
+            <select class="form-select" id="exp-metric">
+              <option value="yield_kg_ha">Yield (kg/ha)</option>
+              <option value="production_mt">Production (MT)</option>
+              <option value="harvested_extent_ha">Harvested Extent (ha)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom">
+            <h6 class="mb-0 fw-semibold" id="timeseries-title">Time Series (1979–2024)</h6>
+          </div>
+          <div class="card-body">
+            <canvas id="timeseriesChart" height="100"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom">
+            <h6 class="mb-0 fw-semibold">Latest Year — By District</h6>
+          </div>
+          <div class="card-body">
+            <canvas id="districtChart" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="row g-3 mt-2" id="summary-stats"></div>
+
+    <!-- Data Table -->
+    <div class="card border-0 shadow-sm mt-4">
+      <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-semibold">Data Table</h6>
+        <span class="badge bg-light text-muted small" id="row-count"></span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive" style="max-height:400px; overflow-y:auto;">
+          <table class="table table-hover table-sm mb-0" id="data-table">
+            <thead class="table-light sticky-top">
+              <tr>
+                <th>Year</th>
+                <th>District</th>
+                <th>Season</th>
+                <th>Yield (kg/ha)</th>
+                <th>Production (MT)</th>
+                <th>Extent (ha)</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let tsChart = null, distChart = null;
+let allData = [];
+
+const expCrop = document.getElementById('exp-crop');
+const expDist = document.getElementById('exp-district');
+const expSeason = document.getElementById('exp-season');
+const expMetric = document.getElementById('exp-metric');
+
+async function loadDropdowns(crop) {
+  const [d, s] = await Promise.all([
+    fetch(`/api/districts/${crop}`).then(r=>r.json()),
+    fetch(`/api/seasons/${crop}`).then(r=>r.json())
+  ]);
+  expDist.innerHTML = '<option value="">All Districts (average)</option>' +
+    d.districts.map(x=>`<option value="${x}">${x}</option>`).join('');
+  expSeason.innerHTML = '<option value="">All Seasons</option>' +
+    s.seasons.map(x=>`<option value="${x}">${x}</option>`).join('');
+}
+
+async function loadData() {
+  const crop = expCrop.value;
+  const district = expDist.value;
+  const season = expSeason.value;
+  const metric = expMetric.value;
+
+  let url = `/api/historical/${crop}`;
+  const params = new URLSearchParams();
+  if (district) params.set('district', district);
+  if (season) params.set('season', season);
+  if (params.toString()) url += '?' + params;
+
+  const data = await fetch(url).then(r=>r.json());
+  allData = data;
+
+  renderTimeseries(data, metric);
+  renderDistrictChart(crop, metric);
+  renderSummary(data, metric);
+  renderTable(data);
+}
+
+function renderTimeseries(data, metric) {
+  const labels = data.map(d=>d.year);
+  const values = data.map(d=>d[metric]||0);
+  const ctx = document.getElementById('timeseriesChart').getContext('2d');
+  if (tsChart) tsChart.destroy();
+  tsChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels,
+      datasets:[{
+        label: expMetric.options[expMetric.selectedIndex].text,
+        data: values,
+        borderColor:'#2e7d32', backgroundColor:'rgba(46,125,50,0.07)',
+        fill:true, tension:0.3, borderWidth:2, pointRadius:2
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>` ${fmtNum(c.parsed.y)}`}}},
+      scales:{x:{grid:{color:'#f5f5f5'}}, y:{grid:{color:'#f5f5f5'}, beginAtZero:false}}
+    }
+  });
+}
+
+async function renderDistrictChart(crop, metric) {
+  const data = await fetch(`/api/historical/${crop}/districts-summary?metric=${metric}`).then(r=>r.json());
+  const top10 = data.slice(0,10);
+  const ctx = document.getElementById('districtChart').getContext('2d');
+  if (distChart) distChart.destroy();
+  distChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: top10.map(d=>d.district),
+      datasets:[{
+        label: expMetric.options[expMetric.selectedIndex].text,
+        data: top10.map(d=>d.value),
+        backgroundColor: 'rgba(46,125,50,0.75)',
+        borderRadius:4
+      }]
+    },
+    options:{
+      indexAxis:'y',
+      responsive:true,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>` ${fmtNum(c.parsed.x)}`}}},
+      scales:{x:{grid:{color:'#f5f5f5'}}, y:{grid:{display:false}}}
+    }
+  });
+}
+
+function renderSummary(data, metric) {
+  const vals = data.map(d=>d[metric]||0).filter(v=>v>0);
+  if (!vals.length) { document.getElementById('summary-stats').innerHTML=''; return; }
+  const mean = vals.reduce((a,b)=>a+b,0)/vals.length;
+  const max = Math.max(...vals);
+  const min = Math.min(...vals);
+  const maxYear = data[vals.indexOf(max)]?.year;
+  const items = [
+    {label:'Average', val: fmtNum(mean), icon:'bi-calculator', color:'green'},
+    {label:'Peak Value', val: `${fmtNum(max)} (${maxYear})`, icon:'bi-arrow-up-circle', color:'blue'},
+    {label:'Minimum Value', val: fmtNum(min), icon:'bi-arrow-down-circle', color:'orange'},
+    {label:'Data Points', val: vals.length, icon:'bi-database', color:'purple'},
+  ];
+  document.getElementById('summary-stats').innerHTML = items.map(i=>`
+    <div class="col-md-3 col-6">
+      <div class="mini-stat mini-stat-${i.color}">
+        <i class="bi ${i.icon} me-2"></i>
+        <div>
+          <div class="mini-stat-val">${i.val}</div>
+          <div class="mini-stat-label">${i.label}</div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('table-body');
+  document.getElementById('row-count').textContent = `${data.length} rows`;
+  tbody.innerHTML = data.slice().reverse().map(d=>`
+    <tr>
+      <td>${d.year}</td>
+      <td>${d.district||'—'}</td>
+      <td>${d.season||'—'}</td>
+      <td>${fmtNum(d.yield_kg_ha)}</td>
+      <td>${fmtNum(d.production_mt)}</td>
+      <td>${fmtNum(d.harvested_extent_ha)}</td>
+    </tr>`).join('');
+}
+
+// Events
+expCrop.addEventListener('change', async () => { await loadDropdowns(expCrop.value); loadData(); });
+expDist.addEventListener('change', loadData);
+expSeason.addEventListener('change', loadData);
+expMetric.addEventListener('change', loadData);
+
+// Init
+loadDropdowns(expCrop.value).then(() => loadData());
+</script>
+{% endblock %}

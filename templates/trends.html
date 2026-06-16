@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Trends & Forecasts — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+
+<section class="page-header">
+  <div class="container">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/">Home</a></li>
+        <li class="breadcrumb-item active">Trends</li>
+      </ol>
+    </nav>
+    <h1 class="page-title"><i class="bi bi-bar-chart-line me-2 text-primary"></i>Trends &amp; Forecasts</h1>
+    <p class="page-subtitle">National production trends and multi-year district-level forecasts through 2040.</p>
+  </div>
+</section>
+
+<section class="py-5 section-light">
+  <div class="container">
+
+    <!-- Crop + Season Tabs -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body py-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="text-muted small fw-medium me-2">Crop:</span>
+          {% for key, cfg in crops.items() %}
+          <button class="btn btn-sm {% if loop.first %}btn-primary{% else %}btn-outline-secondary{% endif %} trend-crop-btn"
+                  data-crop="{{ key }}">{{ cfg.emoji }} {{ cfg.label }}</button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- National Production Trend -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom d-flex justify-content-between">
+            <h6 class="mb-0 fw-semibold">National Production (1979–2024)</h6>
+            <div class="d-flex gap-2">
+              <button class="btn btn-xs btn-outline-secondary active" data-metric="production_mt" id="mt-prod">Production</button>
+              <button class="btn btn-xs btn-outline-secondary" data-metric="yield_kg_ha" id="mt-yield">Yield</button>
+              <button class="btn btn-xs btn-outline-secondary" data-metric="harvested_extent_ha" id="mt-extent">Extent</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <canvas id="nationalProdChart" height="100"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom">
+            <h6 class="mb-0 fw-semibold">District Comparison (Latest Year)</h6>
+          </div>
+          <div class="card-body">
+            <canvas id="distCompChart" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multi-Year Forecast -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white border-bottom">
+        <div class="row align-items-center">
+          <div class="col-md-6">
+            <h6 class="mb-0 fw-semibold">Multi-Year District Forecast (2025–2040)</h6>
+          </div>
+          <div class="col-md-6">
+            <div class="row g-2 justify-content-end">
+              <div class="col-auto">
+                <select class="form-select form-select-sm" id="fc-district" style="min-width:160px">
+                  <option value="">Select district…</option>
+                </select>
+              </div>
+              <div class="col-auto">
+                <select class="form-select form-select-sm" id="fc-season">
+                  <option value="">Season…</option>
+                </select>
+              </div>
+              <div class="col-auto">
+                <button class="btn btn-primary btn-sm" id="fc-btn">Load</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="fc-placeholder" class="text-center py-4 text-muted">
+          <i class="bi bi-graph-up fs-1 opacity-25"></i>
+          <p class="mt-2 small">Select a district and season to see the 2025–2040 forecast</p>
+        </div>
+        <canvas id="forecastLineChart" height="90" class="d-none"></canvas>
+      </div>
+    </div>
+
+    <!-- Season Comparison -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-bottom">
+        <h6 class="mb-0 fw-semibold">Season Comparison (Maha vs Yala — Paddy Only)</h6>
+      </div>
+      <div class="card-body">
+        <canvas id="seasonCompChart" height="85"></canvas>
+      </div>
+    </div>
+
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let natChart=null, distC=null, fcChart=null, seaChart=null;
+let currentCrop = document.querySelector('.trend-crop-btn')?.dataset.crop || 'paddy';
+let currentMetric = 'production_mt';
+
+// Crop tabs
+document.querySelectorAll('.trend-crop-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.trend-crop-btn').forEach(b => {
+      b.className = 'btn btn-sm btn-outline-secondary trend-crop-btn';
+    });
+    btn.className = 'btn btn-sm btn-primary trend-crop-btn';
+    currentCrop = btn.dataset.crop;
+    loadAll();
+  });
+});
+
+// Metric buttons
+document.querySelectorAll('[data-metric]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-metric]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMetric = btn.dataset.metric;
+    loadNational();
+    loadDistComp();
+  });
+});
+
+async function loadAll() {
+  await loadDropdowns();
+  loadNational();
+  loadDistComp();
+  if (currentCrop === 'paddy') loadSeasonComp();
+  else document.getElementById('seasonCompChart').closest('.card').style.opacity = '0.4';
+}
+
+async function loadDropdowns() {
+  const [d, s] = await Promise.all([
+    fetch(`/api/districts/${currentCrop}`).then(r=>r.json()),
+    fetch(`/api/seasons/${currentCrop}`).then(r=>r.json())
+  ]);
+  const fcDist = document.getElementById('fc-district');
+  const fcSea = document.getElementById('fc-season');
+  fcDist.innerHTML = '<option value="">Select district…</option>' +
+    d.districts.map(x=>`<option value="${x}">${x}</option>`).join('');
+  fcSea.innerHTML = s.seasons.map(x=>`<option value="${x}">${x}</option>`).join('');
+}
+
+async function loadNational() {
+  const data = await fetch(`/api/historical/${currentCrop}`).then(r=>r.json());
+  const ctx = document.getElementById('nationalProdChart').getContext('2d');
+  if (natChart) natChart.destroy();
+  natChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: data.map(d=>d.year),
+      datasets:[{
+        label: currentMetric.replace(/_/g,' '),
+        data: data.map(d=>d[currentMetric]||0),
+        borderColor:'#1565c0', backgroundColor:'rgba(21,101,192,0.07)',
+        fill:true, tension:0.3, borderWidth:2, pointRadius:2
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${fmtNum(c.parsed.y)}`}}},
+      scales:{x:{grid:{color:'#f5f5f5'}},y:{grid:{color:'#f5f5f5'},beginAtZero:false}}
+    }
+  });
+}
+
+async function loadDistComp() {
+  const data = await fetch(`/api/historical/${currentCrop}/districts-summary?metric=${currentMetric}`).then(r=>r.json());
+  const top8 = data.slice(0,8);
+  const ctx = document.getElementById('distCompChart').getContext('2d');
+  if (distC) distC.destroy();
+  distC = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: top8.map(d=>d.district),
+      datasets:[{
+        label:'Value',
+        data: top8.map(d=>d.value),
+        backgroundColor:'rgba(46,125,50,0.75)',
+        borderRadius:4
+      }]
+    },
+    options:{
+      indexAxis:'y',
+      responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${fmtNum(c.parsed.x)}`}}},
+      scales:{x:{grid:{color:'#f5f5f5'}},y:{grid:{display:false}}}
+    }
+  });
+}
+
+async function loadSeasonComp() {
+  const [maha, yala] = await Promise.all([
+    fetch(`/api/historical/paddy?season=Maha`).then(r=>r.json()),
+    fetch(`/api/historical/paddy?season=Yala`).then(r=>r.json())
+  ]);
+  const years = [...new Set([...maha.map(d=>d.year), ...yala.map(d=>d.year)])].sort();
+  const mahaMap = Object.fromEntries(maha.map(d=>[d.year, d.yield_kg_ha||0]));
+  const yalaMap = Object.fromEntries(yala.map(d=>[d.year, d.yield_kg_ha||0]));
+  const ctx = document.getElementById('seasonCompChart').getContext('2d');
+  if (seaChart) seaChart.destroy();
+  seaChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: years,
+      datasets:[
+        {label:'Maha', data: years.map(y=>mahaMap[y]||0), backgroundColor:'rgba(46,125,50,0.7)', borderRadius:2},
+        {label:'Yala', data: years.map(y=>yalaMap[y]||0), backgroundColor:'rgba(245,124,0,0.7)', borderRadius:2},
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{position:'top'},tooltip:{callbacks:{label:c=>` ${fmtNum(c.parsed.y)}`}}},
+      scales:{x:{grid:{display:false},stacked:false},y:{grid:{color:'#f5f5f5'},beginAtZero:false}}
+    }
+  });
+}
+
+document.getElementById('fc-btn').addEventListener('click', async () => {
+  const district = document.getElementById('fc-district').value;
+  const season = document.getElementById('fc-season').value;
+  if (!district || !season) return;
+  document.getElementById('fc-placeholder').classList.add('d-none');
+  const canvas = document.getElementById('forecastLineChart');
+  canvas.classList.remove('d-none');
+  const data = await fetch(`/api/forecast/${currentCrop}?district=${encodeURIComponent(district)}&season=${encodeURIComponent(season)}&start=2025&end=2040`).then(r=>r.json());
+  const ctx = canvas.getContext('2d');
+  if (fcChart) fcChart.destroy();
+  fcChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: data.map(d=>d.year),
+      datasets:[
+        {
+          label:'Yield Forecast (kg/ha)',
+          data: data.map(d=>d.yield_kg_ha||0),
+          borderColor:'#6a1b9a', backgroundColor:'rgba(106,27,154,0.07)',
+          fill:true, tension:0.3, borderWidth:2.5,
+          yAxisID: 'yYield',
+        },
+        {
+          label:'Production Forecast (MT)',
+          data: data.map(d=>d.production_mt||0),
+          borderColor:'#0288d1', backgroundColor:'rgba(2,136,209,0.07)',
+          fill:true, tension:0.3, borderWidth:2.5,
+          yAxisID: 'yProd',
+        },
+      ]
+    },
+    options:{
+      responsive:true,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ position:'top' },
+        tooltip:{
+          callbacks:{
+            label: c => {
+              const unit = c.datasetIndex === 0 ? ' kg/ha' : ' MT';
+              return ` ${c.dataset.label.split(' ')[0]} ${c.dataset.label.split(' ')[1]}: ${fmtNum(c.parsed.y)}${unit}`;
+            }
+          }
+        }
+      },
+      scales:{
+        x:{ grid:{ color:'#f5f5f5' } },
+        yYield:{
+          type:'linear', position:'left',
+          grid:{ color:'#f5f5f5' },
+          beginAtZero:false,
+          title:{ display:true, text:'Yield (kg/ha)', color:'#6a1b9a', font:{size:11} },
+          ticks:{ color:'#6a1b9a', callback: v => fmtNum(v) }
+        },
+        yProd:{
+          type:'linear', position:'right',
+          grid:{ drawOnChartArea:false },
+          beginAtZero:false,
+          title:{ display:true, text:'Production (MT)', color:'#0288d1', font:{size:11} },
+          ticks:{ color:'#0288d1', callback: v => fmtNum(v) }
+        }
+      }
+    }
+  });
+});
+
+loadAll();
+</script>
+{% endblock %}

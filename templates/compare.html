@@ -1,0 +1,522 @@
+{% extends "base.html" %}
+{% block title %}District Comparison — CropCast Sri Lanka{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header">
+  <div class="container">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/">Home</a></li>
+        <li class="breadcrumb-item active">Compare Districts</li>
+      </ol>
+    </nav>
+    <h1 class="page-title">District Comparison</h1>
+    <p class="page-subtitle">Side-by-side historical + forecast analysis across any two districts</p>
+  </div>
+</div>
+
+<div class="container py-5">
+
+  <!-- Controls -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+      <div class="row g-3 align-items-end">
+
+        <div class="col-md-2">
+          <label class="form-label fw-semibold small">Crop</label>
+          <select class="form-select" id="cmp-crop">
+            {% for c in crops %}
+            <option value="{{ c }}">{{ c.title() }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label fw-semibold small">Season</label>
+          <select class="form-select" id="cmp-season"><option>Loading…</option></select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label fw-semibold small">District A</label>
+          <select class="form-select" id="cmp-dist-a"><option>Loading…</option></select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label fw-semibold small">District B</label>
+          <select class="form-select" id="cmp-dist-b"><option>Loading…</option></select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label fw-semibold small">Metric</label>
+          <select class="form-select" id="cmp-metric">
+            <option value="yield_kg_ha">Yield (kg/ha)</option>
+            <option value="production_mt">Production (MT)</option>
+            <option value="harvested_extent_ha">Extent (ha)</option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label fw-semibold small">Forecast up to year</label>
+          <input type="number" class="form-control" id="cmp-forecast-year"
+                 value="2030" min="2025" max="2050" placeholder="e.g. 2030" />
+        </div>
+
+        <div class="col-12 d-flex gap-2 flex-wrap">
+          <button class="btn btn-success" id="cmp-btn">
+            <i class="bi bi-arrow-left-right me-1"></i>Compare
+          </button>
+          <button class="btn btn-outline-success" id="cmp-download" style="display:none">
+            <i class="bi bi-download me-1"></i>Download CSV
+          </button>
+          <span id="cmp-loading" class="d-none align-items-center gap-2 ms-2">
+            <span class="spinner-border spinner-border-sm text-success"></span>
+            <span class="small text-muted">Fetching forecasts…</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI summary -->
+  <div class="row g-3 mb-4" id="kpi-row" style="display:none!important">
+    <div class="col-md-3 col-6">
+      <div class="kpi-card kpi-green text-center">
+        <div class="kpi-label mb-1" id="kpi-a-label">District A</div>
+        <div class="kpi-val text-success" id="kpi-a-avg">—</div>
+        <div class="kpi-label">Avg. (historical)</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card kpi-blue text-center">
+        <div class="kpi-label mb-1" id="kpi-b-label">District B</div>
+        <div class="kpi-val" style="color:var(--accent-blue)" id="kpi-b-avg">—</div>
+        <div class="kpi-label">Avg. (historical)</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card kpi-green text-center">
+        <div class="kpi-label mb-1">Forecast <span id="kpi-a-label-f"></span></div>
+        <div class="kpi-val text-success" id="kpi-a-forecast">—</div>
+        <div class="kpi-label">Avg. (forecast)</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card kpi-blue text-center">
+        <div class="kpi-label mb-1">Forecast <span id="kpi-b-label-f"></span></div>
+        <div class="kpi-val" style="color:var(--accent-blue)" id="kpi-b-forecast">—</div>
+        <div class="kpi-label">Avg. (forecast)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart legend note -->
+  <div id="chart-legend-note" class="d-none mb-2 d-flex gap-3 flex-wrap align-items-center">
+    <span class="small text-muted"><span style="display:inline-block;width:24px;height:3px;background:#2e7d32;vertical-align:middle;border-radius:2px"></span> District A (green)</span>
+    <span class="small text-muted"><span style="display:inline-block;width:24px;height:3px;background:#c2410c;vertical-align:middle;border-radius:2px"></span> District B (orange)</span>
+    <span class="small text-muted"><span style="display:inline-block;width:14px;height:10px;background:rgba(46,125,50,0.2);vertical-align:middle;border-radius:2px;border:1px solid rgba(46,125,50,0.4)"></span> A &gt; B</span>
+    <span class="small text-muted"><span style="display:inline-block;width:14px;height:10px;background:rgba(194,65,12,0.15);vertical-align:middle;border-radius:2px;border:1px solid rgba(194,65,12,0.4)"></span> B &gt; A</span>
+    <span class="small text-muted">⋯ Dashed = ML Forecast</span>
+  </div>
+
+  <!-- Main comparison chart -->
+  <div class="chart-card mb-3" id="chart-card" style="display:none">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0" id="chart-title">Yield Comparison</h6>
+      <span class="small text-muted">Shaded gap shows which district leads each year</span>
+    </div>
+    <canvas id="cmp-chart" height="90"></canvas>
+  </div>
+
+  <!-- Difference bar chart -->
+  <div class="chart-card mb-4" id="diff-card" style="display:none">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0">Year-by-Year Difference (A − B)</h6>
+      <span class="small text-muted">Green bars = A leads &nbsp;|&nbsp; Red bars = B leads</span>
+    </div>
+    <canvas id="diff-chart" height="55"></canvas>
+  </div>
+
+  <!-- Data table -->
+  <div class="card border-0 shadow-sm" id="table-card" style="display:none">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0">Year-by-Year Comparison</h6>
+      <div class="d-flex gap-2 small">
+        <span class="badge bg-light text-dark border">— Historical (solid)</span>
+        <span class="badge" style="background:rgba(245,158,11,0.12);color:#b45309;border:1px dashed #d97706">⋯ ML Forecast (dashed)</span>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-success">
+            <tr>
+              <th>Year</th>
+              <th>Type</th>
+              <th id="th-a">District A</th>
+              <th id="th-b">District B</th>
+              <th>Difference (A−B)</th>
+            </tr>
+          </thead>
+          <tbody id="cmp-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="cmp-error" class="alert alert-danger mt-3" style="display:none"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let cmpChart = null;
+let tableData = [];
+const HIST_END = 2024; // last year of historical data
+
+// ── Load dropdowns ────────────────────────────────────────────
+async function loadSeasons(crop) {
+  const data = await fetch(`/api/seasons/${crop}`).then(r => r.json());
+  const sel = document.getElementById('cmp-season');
+  sel.innerHTML = (data.seasons || []).map(s => `<option value="${s}">${s}</option>`).join('');
+}
+
+async function loadDistricts(crop) {
+  const data = await fetch(`/api/districts/${crop}`).then(r => r.json());
+  const dists = data.districts || [];
+  document.getElementById('cmp-dist-a').innerHTML = dists.map((d, i) =>
+    `<option value="${d}"${i === 0 ? ' selected' : ''}>${d}</option>`).join('');
+  document.getElementById('cmp-dist-b').innerHTML = dists.map((d, i) =>
+    `<option value="${d}"${i === 1 ? ' selected' : ''}>${d}</option>`).join('');
+  if (dists.length > 1) document.getElementById('cmp-dist-b').value = dists[1];
+}
+
+async function loadCropData(crop) {
+  await Promise.all([loadSeasons(crop), loadDistricts(crop)]);
+}
+
+document.getElementById('cmp-crop').addEventListener('change', async () => {
+  const crop = document.getElementById('cmp-crop').value;
+  await loadCropData(crop);
+  document.getElementById('cmp-btn').click();
+});
+
+loadCropData(document.getElementById('cmp-crop').value)
+  .then(() => document.getElementById('cmp-btn').click());
+
+// ── Fetch future predictions for a district ───────────────────
+async function fetchForecasts(crop, district, season, fromYear, toYear, metric) {
+  const years = [];
+  for (let y = fromYear; y <= toYear; y++) years.push(y);
+  const results = await Promise.all(years.map(y =>
+    fetch('/api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ crop, district, season, year: y })
+    }).then(r => r.json()).catch(() => null)
+  ));
+  return Object.fromEntries(years.map((y, i) => {
+    const preds = results[i]?.predictions || {};
+    return [y, preds[metric] ?? null];
+  }));
+}
+
+// ── Compare ───────────────────────────────────────────────────
+document.getElementById('cmp-btn').addEventListener('click', async () => {
+  const crop        = document.getElementById('cmp-crop').value;
+  const season      = document.getElementById('cmp-season').value;
+  const distA       = document.getElementById('cmp-dist-a').value;
+  const distB       = document.getElementById('cmp-dist-b').value;
+  const metric      = document.getElementById('cmp-metric').value;
+  const forecastEnd = parseInt(document.getElementById('cmp-forecast-year').value) || 2030;
+  const errBox      = document.getElementById('cmp-error');
+  errBox.style.display = 'none';
+
+  if (distA === distB) {
+    errBox.textContent = 'Please select two different districts.';
+    errBox.style.display = 'block'; return;
+  }
+  if (!season) { errBox.textContent = 'Please select a season.'; errBox.style.display = 'block'; return; }
+
+  // Show loading
+  const loadEl = document.getElementById('cmp-loading');
+  loadEl.classList.remove('d-none');
+  loadEl.classList.add('d-flex');
+  document.getElementById('cmp-btn').disabled = true;
+
+  try {
+    // 1. Historical data
+    const [resA, resB] = await Promise.all([
+      fetch(`/api/historical/${crop}?district=${encodeURIComponent(distA)}&season=${encodeURIComponent(season)}`).then(r => r.json()),
+      fetch(`/api/historical/${crop}?district=${encodeURIComponent(distB)}&season=${encodeURIComponent(season)}`).then(r => r.json()),
+    ]);
+
+    const rowsA = Array.isArray(resA) ? resA : (resA.data || []);
+    const rowsB = Array.isArray(resB) ? resB : (resB.data || []);
+
+    const mapAhist = Object.fromEntries(rowsA.map(r => [r.year, r[metric] ?? null]));
+    const mapBhist = Object.fromEntries(rowsB.map(r => [r.year, r[metric] ?? null]));
+    const histYears = [...new Set([...Object.keys(mapAhist), ...Object.keys(mapBhist)].map(Number))].sort((a,b)=>a-b);
+
+    // 2. Forecast data (2025 → forecastEnd)
+    const forecastStart = HIST_END + 1;
+    let mapAfore = {}, mapBfore = {};
+    if (forecastEnd >= forecastStart) {
+      [mapAfore, mapBfore] = await Promise.all([
+        fetchForecasts(crop, distA, season, forecastStart, forecastEnd, metric),
+        fetchForecasts(crop, distB, season, forecastStart, forecastEnd, metric),
+      ]);
+    }
+
+    const forecastYears = [];
+    for (let y = forecastStart; y <= forecastEnd; y++) forecastYears.push(y);
+    const allYears = [...histYears, ...forecastYears];
+
+    // Separate datasets for solid (historical) and dashed (forecast)
+    const histValA = allYears.map(y => y <= HIST_END ? (mapAhist[y] ?? null) : null);
+    const histValB = allYears.map(y => y <= HIST_END ? (mapBhist[y] ?? null) : null);
+    // Forecast includes one overlap point at HIST_END for visual continuity
+    const foreValA = allYears.map(y => {
+      if (y === HIST_END) return mapAhist[y] ?? null;
+      if (y > HIST_END)  return mapAfore[y] ?? null;
+      return null;
+    });
+    const foreValB = allYears.map(y => {
+      if (y === HIST_END) return mapBhist[y] ?? null;
+      if (y > HIST_END)  return mapBfore[y] ?? null;
+      return null;
+    });
+
+    // KPI — historical averages
+    const validA = histValA.filter(v => v != null);
+    const validB = histValB.filter(v => v != null);
+    const avgA = validA.length ? validA.reduce((a,b) => a+b, 0) / validA.length : NaN;
+    const avgB = validB.length ? validB.reduce((a,b) => a+b, 0) / validB.length : NaN;
+    // KPI — forecast averages
+    const fvA = Object.values(mapAfore).filter(v => v != null);
+    const fvB = Object.values(mapBfore).filter(v => v != null);
+    const favgA = fvA.length ? fvA.reduce((a,b) => a+b, 0) / fvA.length : NaN;
+    const favgB = fvB.length ? fvB.reduce((a,b) => a+b, 0) / fvB.length : NaN;
+
+    document.getElementById('kpi-a-label').textContent  = distA;
+    document.getElementById('kpi-b-label').textContent  = distB;
+    document.getElementById('kpi-a-label-f').textContent = distA;
+    document.getElementById('kpi-b-label-f').textContent = distB;
+    document.getElementById('kpi-a-avg').textContent  = isNaN(avgA) ? '—' : fmtNum(avgA);
+    document.getElementById('kpi-b-avg').textContent  = isNaN(avgB) ? '—' : fmtNum(avgB);
+    document.getElementById('kpi-a-forecast').textContent = isNaN(favgA) ? '—' : fmtNum(favgA);
+    document.getElementById('kpi-b-forecast').textContent = isNaN(favgB) ? '—' : fmtNum(favgB);
+    document.getElementById('kpi-row').style.setProperty('display', 'flex', 'important');
+
+    // Combined per-district values (historical + forecast merged)
+    const valA = allYears.map(y => y <= HIST_END ? (mapAhist[y] ?? null) : (mapAfore[y] ?? null));
+    const valB = allYears.map(y => y <= HIST_END ? (mapBhist[y] ?? null) : (mapBfore[y] ?? null));
+    const diffVals = allYears.map((y, i) =>
+      valA[i] != null && valB[i] != null ? valA[i] - valB[i] : null);
+
+    const metricLabel = { yield_kg_ha: 'Yield (kg/ha)', production_mt: 'Production (MT)', harvested_extent_ha: 'Extent (ha)' }[metric] || metric;
+    const histCutIdx = allYears.indexOf(HIST_END);
+
+    // Plugin: forecast zone shading + divider line
+    const forecastZonePlugin = {
+      id: 'forecastZone',
+      beforeDraw(chart) {
+        if (forecastYears.length === 0 || histCutIdx < 0) return;
+        const { ctx, chartArea, scales } = chart;
+        const cutX = scales.x.getPixelForValue(histCutIdx);
+        ctx.save();
+        ctx.fillStyle = 'rgba(245,158,11,0.06)';
+        ctx.fillRect(cutX, chartArea.top, chartArea.right - cutX, chartArea.bottom - chartArea.top);
+        ctx.beginPath();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = 'rgba(217,119,6,0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.moveTo(cutX, chartArea.top);
+        ctx.lineTo(cutX, chartArea.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '600 10px Inter, sans-serif';
+        ctx.fillStyle = 'rgba(180,83,9,0.75)';
+        ctx.textAlign = 'left';
+        ctx.fillText('ML FORECAST →', cutX + 6, chartArea.top + 13);
+        ctx.restore();
+      }
+    };
+
+    // ── Main comparison chart (lines + fill between) ──────────
+    if (cmpChart) cmpChart.destroy();
+    cmpChart = new Chart(document.getElementById('cmp-chart'), {
+      type: 'line',
+      plugins: [forecastZonePlugin],
+      data: {
+        labels: allYears,
+        datasets: [
+          {
+            label: distA,
+            data: valA,
+            borderColor: '#2e7d32',
+            borderWidth: 3,
+            pointRadius: ctx => allYears[ctx.dataIndex] > HIST_END ? 5 : 2.5,
+            pointStyle: ctx => allYears[ctx.dataIndex] > HIST_END ? 'triangle' : 'circle',
+            pointBackgroundColor: '#2e7d32',
+            tension: 0.35,
+            fill: { target: 1, above: 'rgba(46,125,50,0.18)', below: 'rgba(194,65,12,0.12)' },
+            segment: {
+              borderDash: ctx => allYears[ctx.p0DataIndex] >= HIST_END ? [8, 4] : undefined,
+            }
+          },
+          {
+            label: distB,
+            data: valB,
+            borderColor: '#c2410c',
+            borderWidth: 3,
+            pointRadius: ctx => allYears[ctx.dataIndex] > HIST_END ? 5 : 2.5,
+            pointStyle: ctx => allYears[ctx.dataIndex] > HIST_END ? 'triangle' : 'circle',
+            pointBackgroundColor: '#c2410c',
+            tension: 0.35,
+            fill: false,
+            segment: {
+              borderDash: ctx => allYears[ctx.p0DataIndex] >= HIST_END ? [8, 4] : undefined,
+            }
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', labels: { usePointStyle: true, padding: 20 } },
+          tooltip: {
+            callbacks: {
+              title: items => {
+                const y = allYears[items[0].dataIndex];
+                return `${y}  ${y > HIST_END ? '· ML Forecast' : '· Historical'}`;
+              },
+              label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y != null ? fmtNum(ctx.parsed.y) : '—'}`,
+              afterBody: items => {
+                const i = items[0].dataIndex;
+                if (diffVals[i] != null) {
+                  const d = diffVals[i];
+                  return [`Difference (A−B): ${d >= 0 ? '+' : ''}${fmtNum(d)}`];
+                }
+              }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { color: 'rgba(0,0,0,0.04)' } },
+          y: {
+            title: { display: true, text: metricLabel, font: { size: 11 } },
+            grid: { color: 'rgba(0,0,0,0.04)' },
+            beginAtZero: false,
+          }
+        }
+      }
+    });
+
+    // ── Difference bar chart (A − B per year) ─────────────────
+    const diffEl = document.getElementById('diff-chart');
+    if (diffEl._chart) diffEl._chart.destroy();
+    diffEl._chart = new Chart(diffEl, {
+      type: 'bar',
+      plugins: [forecastZonePlugin],
+      data: {
+        labels: allYears,
+        datasets: [{
+          label: 'Difference (A − B)',
+          data: diffVals,
+          backgroundColor: diffVals.map(v =>
+            v == null ? 'transparent' : v >= 0 ? 'rgba(46,125,50,0.75)' : 'rgba(194,65,12,0.75)'),
+          borderColor: diffVals.map(v =>
+            v == null ? 'transparent' : v >= 0 ? '#2e7d32' : '#c2410c'),
+          borderWidth: 1,
+          borderRadius: 3,
+        }]
+      },
+      options: {
+        responsive: true,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: items => `${allYears[items[0].dataIndex]}${allYears[items[0].dataIndex] > HIST_END ? ' · Forecast' : ''}`,
+              label: ctx => {
+                const v = ctx.parsed.y;
+                if (v == null) return '';
+                return ` ${distA} ${v >= 0 ? 'leads' : 'trails'} by ${fmtNum(Math.abs(v))}`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: {
+            title: { display: true, text: `Difference (${metricLabel})`, font: { size: 10 } },
+            grid: { color: 'rgba(0,0,0,0.04)' },
+            ticks: { callback: v => (v >= 0 ? '+' : '') + fmtNum(v) }
+          }
+        }
+      }
+    });
+
+    document.getElementById('chart-title').textContent = `${metricLabel} — ${distA} vs ${distB}`;
+    document.getElementById('chart-card').style.display = 'block';
+    document.getElementById('diff-card').style.display = 'block';
+    document.getElementById('chart-legend-note').classList.remove('d-none');
+
+    // Table
+    document.getElementById('th-a').textContent = distA;
+    document.getElementById('th-b').textContent = distB;
+    tableData = allYears.map(y => {
+      const isFore = y > HIST_END;
+      const a = isFore ? (mapAfore[y] ?? null) : (mapAhist[y] ?? null);
+      const b = isFore ? (mapBfore[y] ?? null) : (mapBhist[y] ?? null);
+      return { year: y, a, b, forecast: isFore };
+    });
+    document.getElementById('cmp-tbody').innerHTML = tableData.map(r => {
+      const diff = (r.a != null && r.b != null) ? (r.a - r.b) : null;
+      const cls  = diff == null ? '' : diff > 0 ? 'text-success fw-semibold' : diff < 0 ? 'text-danger fw-semibold' : '';
+      const typeBadge = r.forecast
+        ? `<span class="badge" style="background:rgba(245,158,11,0.12);color:#b45309;border:1px dashed #d97706;font-size:.7rem">ML Forecast</span>`
+        : `<span class="badge bg-light text-muted border" style="font-size:.7rem">Historical</span>`;
+      const rowStyle = r.forecast ? 'background:rgba(245,158,11,0.04)' : '';
+      return `<tr style="${rowStyle}">
+        <td class="fw-semibold">${r.year}</td>
+        <td>${typeBadge}</td>
+        <td>${r.a != null ? fmtNum(r.a) : '—'}</td>
+        <td>${r.b != null ? fmtNum(r.b) : '—'}</td>
+        <td class="${cls}">${diff != null ? (diff > 0 ? '+' : '') + fmtNum(diff) : '—'}</td>
+      </tr>`;
+    }).join('');
+    document.getElementById('table-card').style.display = 'block';
+    document.getElementById('cmp-download').style.display = 'inline-block';
+
+  } catch(e) {
+    errBox.textContent = 'Error loading comparison data: ' + e.message;
+    errBox.style.display = 'block';
+  }
+
+  loadEl.classList.add('d-none');
+  loadEl.classList.remove('d-flex');
+  document.getElementById('cmp-btn').disabled = false;
+});
+
+// ── CSV Download ──────────────────────────────────────────────
+document.getElementById('cmp-download').addEventListener('click', () => {
+  const distA = document.getElementById('cmp-dist-a').value;
+  const distB = document.getElementById('cmp-dist-b').value;
+  const rows = [['Year', 'Type', distA, distB, 'Difference (A-B)'],
+    ...tableData.map(r => {
+      const diff = (r.a != null && r.b != null) ? (r.a - r.b).toFixed(1) : '';
+      return [r.year, r.forecast ? 'Forecast' : 'Historical', r.a ?? '', r.b ?? '', diff];
+    })];
+  const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `compare_${distA}_${distB}.csv`;
+  a.click();
+});
+</script>
+{% endblock %}
